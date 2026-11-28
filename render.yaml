@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: lectureloop-autonomous-agent
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m lectureloop.cli autonomous --store data/students.json --materials materials
+    healthCheckPath: /health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: PYTHONUNBUFFERED
+        value: "1"

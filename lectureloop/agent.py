@@ -565,6 +565,28 @@ def process_updates(store_path: Path, token: str, materials_dir: Path = Path("ma
     return handled
 
 
+def _start_health_server_if_port_set() -> None:
+    """Bind $PORT with a /health endpoint when hosted on Render/Railway/Fly.io."""
+    port_raw = os.getenv("PORT", "").strip()
+    if not port_raw:
+        return
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class HealthHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"status":"ok","mode":"autonomous"}')
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+    server = HTTPServer(("0.0.0.0", int(port_raw)), HealthHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+
 def run_autonomous_loop(
     store_path: Path,
     token: str,
@@ -575,6 +597,7 @@ def run_autonomous_loop(
     """Always-on autonomous Telegram agent using long-polling + proactive spaced-repetition ticks."""
     import time
 
+    _start_health_server_if_port_set()
     telegram = TelegramClient(token)
     last_tick = 0.0
     print("LectureLoop autonomous agent started. Listening for Telegram updates and running spaced-repetition ticks...")
