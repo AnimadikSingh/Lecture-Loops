@@ -55,6 +55,7 @@ function inferCategory(item) {
   if (item.category) return item.category;
   const hay = `${item.id} ${item.title}`.toLowerCase();
   if (hay.includes("java")) return "Java";
+  if (hay.includes("python")) return "Python";
   if (hay.includes("dbms") || hay.includes("database") || hay.includes("normal") || hay.includes("sql")) return "DBMS";
   if (hay.includes("os") || hay.includes("operating")) return "Operating Systems";
   return "General";
@@ -76,6 +77,9 @@ function subjectSvgIcon(cat) {
   }
   if (c.includes("dbms") || c.includes("database")) {
     return `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#c8ff00" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>`;
+  }
+  if (c.includes("python")) {
+    return `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#c8ff00" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`;
   }
   if (c.includes("os") || c.includes("operating")) {
     return `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#c8ff00" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>`;

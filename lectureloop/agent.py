@@ -176,6 +176,49 @@ def _format_digest(student: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _sync_materials_to_github(materials_dir: Path, course_id: str) -> None:
+    """Optionally push newly ingested Telegram materials to GitHub so GitHub Pages stays in sync."""
+    token = os.getenv("GITHUB_TOKEN", "").strip()
+    repo = os.getenv("GITHUB_REPO", "AnimadikSingh/Lecture-Loops").strip()
+    if not token or not repo:
+        return
+    import base64
+    import urllib.request
+
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "User-Agent": "LectureLoop-Agent",
+    }
+    for rel in (f"materials/{course_id}.json", "materials/index.json"):
+        local_file = materials_dir / Path(rel).name
+        if not local_file.exists():
+            continue
+        url = f"https://api.github.com/repos/{repo}/contents/{rel}"
+        sha: str | None = None
+        try:
+            req = urllib.request.Request(url, headers=headers, method="GET")
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                sha = json.loads(resp.read().decode("utf-8")).get("sha")
+        except Exception:
+            sha = None
+        payload: dict[str, Any] = {
+            "message": f"docs: sync {course_id} from Telegram autonomous bot",
+            "content": base64.b64encode(local_file.read_bytes()).decode("ascii"),
+        }
+        if sha:
+            payload["sha"] = sha
+        req_put = urllib.request.Request(
+            url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="PUT"
+        )
+        try:
+            with urllib.request.urlopen(req_put, timeout=20):
+                pass
+        except Exception as exc:
+            print(f"[github-sync warning] {rel}: {exc}")
+
+
 def _handle_uploaded_lecture(
     data: dict[str, Any],
     telegram: TelegramClient,
@@ -235,6 +278,7 @@ def _handle_uploaded_lecture(
     materials_dir.mkdir(parents=True, exist_ok=True)
     (materials_dir / f"{course_id}.json").write_text(json.dumps(materials, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     update_catalog(materials_dir, course_id, materials)
+    _sync_materials_to_github(materials_dir, course_id)
 
     quiz_by_topic = {item["topic_id"]: item for item in materials.get("quiz", [])}
     for st in data.get("students", []):
@@ -694,25 +738,52 @@ def process_updates(store_path: Path, token: str, materials_dir: Path = Path("ma
     return handled
 
 
-def _start_health_server_if_port_set() -> None:
-    """Bind $PORT with a /health endpoint when hosted on Render/Railway/Fly.io."""
+def _start_health_server_if_port_set(materials_dir: Path = Path("materials")) -> None:
+    """Bind $PORT with /health plus live dashboard & materials serving for Render/Railway/Fly.io."""
     port_raw = os.getenv("PORT", "").strip()
     if not port_raw:
         return
+    import mimetypes
     import threading
-    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    dashboard_dir = Path("dashboard").resolve()
+    mat_dir = materials_dir.resolve()
 
     class HealthHandler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
+            clean_path = self.path.split("?", 1)[0].lstrip("/")
+            if clean_path == "health":
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"status":"ok","mode":"autonomous"}')
+                return
+
+            if clean_path.startswith("materials/"):
+                target = (mat_dir / clean_path.removeprefix("materials/")).resolve()
+                root = mat_dir
+            else:
+                rel = "index.html" if not clean_path else clean_path
+                target = (dashboard_dir / rel).resolve()
+                root = dashboard_dir
+
+            if target.is_relative_to(root) and target.is_file():
+                ctype, _ = mimetypes.guess_type(str(target))
+                self.send_response(200)
+                self.send_header("Content-Type", ctype or "application/octet-stream")
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                self.wfile.write(target.read_bytes())
+                return
+
+            self.send_response(404)
             self.end_headers()
-            self.wfile.write(b'{"status":"ok","mode":"autonomous"}')
 
         def log_message(self, format: str, *args: Any) -> None:
             return
 
-    server = HTTPServer(("0.0.0.0", int(port_raw)), HealthHandler)
+    server = ThreadingHTTPServer(("0.0.0.0", int(port_raw)), HealthHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
 
@@ -726,7 +797,7 @@ def run_autonomous_loop(
     """Always-on autonomous Telegram agent using long-polling + proactive spaced-repetition ticks."""
     import time
 
-    _start_health_server_if_port_set()
+    _start_health_server_if_port_set(materials_dir)
     telegram = TelegramClient(token)
     try:
         telegram.delete_webhook()

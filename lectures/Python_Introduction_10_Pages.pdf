@@ -1,0 +1,291 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R 12 0 R 14 0 R 16 0 R 18 0 R 20 0 R 22 0 R] /Count 10 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 671 >>
+stream
+BT
+/F1 16 Tf
+50 750 Td
+(Page 1: What is Python & Why Use It) Tj
+/F1 11 Tf
+0 -34 Td
+(Python is a high-level, interpreted, general-purpose programming language created by Guido van Rossum in 1991.) Tj
+0 -24 Td
+(Its design philosophy emphasizes code readability using clean indentation rather than curly braces.) Tj
+0 -24 Td
+(Python supports multiple paradigms: procedural, object-oriented, and functional programming.) Tj
+0 -24 Td
+(Common domains include web backends, data science, machine learning, automation, and scripting.) Tj
+0 -24 Td
+(Key advantages: dynamic typing, automatic memory management \(garbage collection\), and a massive standard library.) Tj
+0 -24 Td
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 642 >>
+stream
+BT
+/F1 16 Tf
+50 750 Td
+(Page 2: Installing Python, REPL & Script Execution) Tj
+/F1 11 Tf
+0 -34 Td
+(Python programs are executed by the Python interpreter \(CPython is the standard implementation\).) Tj
+0 -24 Td
+(Source code \(.py\) is compiled into bytecode \(.pyc\) and executed by the Python Virtual Machine \(PVM\).) Tj
+0 -24 Td
+(The interactive REPL \(Read-Eval-Print Loop\) lets developers test expressions line by line.) Tj
+0 -24 Td
+(Virtual environments \(python -m venv .venv\) isolate project dependencies cleanly.) Tj
+0 -24 Td
+(Package management is handled via pip \(pip install package_name\) and requirements.txt.) Tj
+0 -24 Td
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 640 >>
+stream
+BT
+/F1 16 Tf
+50 750 Td
+(Page 3: Variables, Data Types & Dynamic Typing) Tj
+/F1 11 Tf
+0 -34 Td
+(Variables in Python are references bound to objects in memory; no explicit type declaration is needed.) Tj
+0 -24 Td
+(Core primitive types: int \(arbitrary precision integers\), float \(IEEE 754\), bool \(True/False\), str \(Unicode text\).) Tj
+0 -24 Td
+(Use type\(x\) to inspect an object's type and isinstance\(x, int\) for safe type checking.) Tj
+0 -24 Td
+(Type casting converts between types using int\(\), float\(\), str\(\), and bool\(\).) Tj
+0 -24 Td
+(None represents the absence of a value and is checked with 'x is None'.) Tj
+0 -24 Td
+ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 631 >>
+stream
+BT
+/F1 16 Tf
+50 750 Td
+(Page 4: Operators, Strings & Input/Output) Tj
+/F1 11 Tf
+0 -34 Td
+(Arithmetic operators: + - * / \(true division\), // \(floor division\), % \(modulo\), ** \(exponentiation\).) Tj
+0 -24 Td
+(Comparison operators \(==, !=, <, >, <=, >=\) and logical operators \(and, or, not\) return booleans.) Tj
+0 -24 Td
+(Strings are immutable sequences supporting slicing \(s[0:4]\), .strip\(\), .split\(\), and .join\(\).) Tj
+0 -24 Td
+(f-strings \(f'Hello, {name}!'\) provide fast, readable string formatting.) Tj
+0 -24 Td
+(input\(\) reads user text from stdin; print\(\) writes formatted output to stdout.) Tj
+0 -24 Td
+ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 13 0 R >>
+endobj
+13 0 obj
+<< /Length 598 >>
+stream
+BT
+/F1 16 Tf
+50 750 Td
+(Page 5: Control Flow - Conditionals & Loops) Tj
+/F1 11 Tf
+0 -34 Td
+(if, elif, and else statements execute blocks based on truthy or falsy conditions.) Tj
+0 -24 Td
+(Falsy values in Python include False, None, 0, 0.0, '', [], {}, and set\(\).) Tj
+0 -24 Td
+(for loops iterate over any iterable \(lists, strings, ranges, dictionaries, files\).) Tj
+0 -24 Td
+(while loops repeat as long as a condition remains True; use break to exit and continue to skip.) Tj
+0 -24 Td
+(List comprehensions \([x * 2 for x in nums if x > 0]\) offer concise sequence transformations.) Tj
+0 -24 Td
+ET
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 15 0 R >>
+endobj
+15 0 obj
+<< /Length 641 >>
+stream
+BT
+/F1 16 Tf
+50 750 Td
+(Page 6: Built-in Data Structures - Lists, Tuples, Sets, Dicts) Tj
+/F1 11 Tf
+0 -34 Td
+(Lists \([1, 2, 3]\) are ordered, mutable sequences supporting append\(\), pop\(\), and slicing.) Tj
+0 -24 Td
+(Tuples \(\(1, 2, 3\)\) are ordered, immutable sequences ideal for fixed records and dict keys.) Tj
+0 -24 Td
+(Sets \({1, 2, 3}\) store unique hashable elements with O\(1\) average membership testing.) Tj
+0 -24 Td
+(Dictionaries \({'key': 'value'}\) map unique hashable keys to values in O\(1\) average time.) Tj
+0 -24 Td
+(Choosing the right structure directly improves algorithm clarity and time complexity.) Tj
+0 -24 Td
+ET
+endstream
+endobj
+16 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 17 0 R >>
+endobj
+17 0 obj
+<< /Length 617 >>
+stream
+BT
+/F1 16 Tf
+50 750 Td
+(Page 7: Functions, Scope & Lambda Expressions) Tj
+/F1 11 Tf
+0 -34 Td
+(Functions are defined with def name\(params\): and return values with return \(default is None\).) Tj
+0 -24 Td
+(Python supports default arguments, keyword arguments, *args \(positional\), and **kwargs \(keyword\).) Tj
+0 -24 Td
+(LEGB rule governs variable lookup: Local, Enclosing, Global, and Built-in scopes.) Tj
+0 -24 Td
+(Lambda expressions \(lambda x: x * 2\) create small anonymous single-expression functions.) Tj
+0 -24 Td
+(Docstrings \(triple-quoted strings\) document function purpose and parameters.) Tj
+0 -24 Td
+ET
+endstream
+endobj
+18 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 19 0 R >>
+endobj
+19 0 obj
+<< /Length 621 >>
+stream
+BT
+/F1 16 Tf
+50 750 Td
+(Page 8: Object-Oriented Programming \(OOP\) in Python) Tj
+/F1 11 Tf
+0 -34 Td
+(Classes are blueprints defined with class ClassName:; __init__ initializes new instances.) Tj
+0 -24 Td
+(self refers to the current object instance passed automatically to instance methods.) Tj
+0 -24 Td
+(Encapsulation groups data and behavior; single underscore \(_attr\) signals internal use.) Tj
+0 -24 Td
+(Inheritance \(class Dog\(Animal\):\) reuses parent methods and supports super\(\) calls.) Tj
+0 -24 Td
+(Polymorphism allows different classes to implement the same method interface \(duck typing\).) Tj
+0 -24 Td
+ET
+endstream
+endobj
+20 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 21 0 R >>
+endobj
+21 0 obj
+<< /Length 619 >>
+stream
+BT
+/F1 16 Tf
+50 750 Td
+(Page 9: Error Handling & File I/O) Tj
+/F1 11 Tf
+0 -34 Td
+(Exceptions signal runtime errors such as ValueError, TypeError, KeyError, and FileNotFoundError.) Tj
+0 -24 Td
+(try / except / else / finally blocks catch and recover from errors without crashing.) Tj
+0 -24 Td
+(Use raise ValueError\('message'\) to enforce preconditions and fail fast on invalid input.) Tj
+0 -24 Td
+(Context managers \(with open\('file.txt', 'r', encoding='utf-8'\) as f:\) guarantee files close safely.) Tj
+0 -24 Td
+(pathlib.Path provides a modern, cross-platform object-oriented API for filesystem paths.) Tj
+0 -24 Td
+ET
+endstream
+endobj
+22 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 23 0 R >>
+endobj
+23 0 obj
+<< /Length 590 >>
+stream
+BT
+/F1 16 Tf
+50 750 Td
+(Page 10: Modules, Standard Library & Best Practices) Tj
+/F1 11 Tf
+0 -34 Td
+(Any .py file is a module; directories with __init__.py form packages.) Tj
+0 -24 Td
+(if __name__ == '__main__': separates importable library code from script entry points.) Tj
+0 -24 Td
+(Essential standard library modules: json, datetime, math, collections, itertools, re.) Tj
+0 -24 Td
+(PEP 8 defines Python style conventions: 4-space indentation, snake_case functions, PascalCase classes.) Tj
+0 -24 Td
+(Automated testing with pytest ensures code reliability as projects grow.) Tj
+0 -24 Td
+ET
+endstream
+endobj
+xref
+0 24
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000177 00000 n 
+0000000247 00000 n 
+0000000373 00000 n 
+0000001095 00000 n 
+0000001221 00000 n 
+0000001914 00000 n 
+0000002040 00000 n 
+0000002731 00000 n 
+0000002859 00000 n 
+0000003542 00000 n 
+0000003670 00000 n 
+0000004320 00000 n 
+0000004448 00000 n 
+0000005141 00000 n 
+0000005269 00000 n 
+0000005938 00000 n 
+0000006066 00000 n 
+0000006739 00000 n 
+0000006867 00000 n 
+0000007538 00000 n 
+0000007666 00000 n 
+trailer
+<< /Size 24 /Root 1 0 R >>
+startxref
+8308
+%%EOF
