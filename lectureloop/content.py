@@ -179,7 +179,7 @@ def generate_materials(
             progress_cb(1, 1, "Uploading file to Gemini multimodal engine…")
         uploaded = client.files.upload(file=str(source.media_path))
         response = client.models.generate_content(
-            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+            model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
             contents=[uploaded, base_instruction],
             config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=MATERIAL_SCHEMA),
         )
@@ -194,7 +194,7 @@ def generate_materials(
         if progress_cb:
             progress_cb(1, 1, "Analyzing lecture with Gemini AI…")
         response = client.models.generate_content(
-            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+            model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
             contents=f"{base_instruction}\n\nLECTURE CONTENT:\n{chunks[0]}",
             config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=MATERIAL_SCHEMA),
         )
@@ -210,7 +210,7 @@ def generate_materials(
         if progress_cb:
             progress_cb(idx, total, f"Processing section {idx}/{total}…")
         response = client.models.generate_content(
-            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+            model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
             contents=f"{base_instruction}\n\nSECTION {idx} OF {total}:\n{chunk}",
             config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=MATERIAL_SCHEMA),
         )
@@ -265,7 +265,7 @@ REFERENCE ANSWER: {expected_answer}
 STUDENT ANSWER: {student_answer[:4000]}
 """
     response = client.models.generate_content(
-        model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
         contents=prompt,
         config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=ANSWER_SCHEMA),
     )
@@ -290,7 +290,7 @@ STUDENT QUESTION:
 {student_question[:2000]}
 """
     response = client.models.generate_content(
-        model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
         contents=prompt,
     )
     return (response.text or "I could not generate an explanation right now.").strip()
@@ -317,7 +317,7 @@ Base the question strictly on these notes:
 {notes[:8000]}
 """
     response = client.models.generate_content(
-        model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
         contents=prompt,
         config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=schema),
     )
