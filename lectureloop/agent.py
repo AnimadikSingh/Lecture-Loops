@@ -605,6 +605,19 @@ def run_autonomous_loop(
         print(f"[autonomous-loop webhook cleanup warning] {exc}")
 
     in_memory_offset = int(read_json(store_path).get("telegram_offset", 0))
+    # Drain stale backlog on fresh container startup so old /start messages are never replayed.
+    try:
+        stale = telegram.updates(-1, timeout=0)
+        if stale:
+            latest = stale[-1]
+            msg_date = int((latest.get("message") or {}).get("date", 0))
+            if msg_date and (datetime.now(timezone.utc).timestamp() - msg_date) > 60:
+                in_memory_offset = max(in_memory_offset, int(latest["update_id"]) + 1)
+                telegram.updates(in_memory_offset, timeout=0)
+    except Exception as exc:
+        print(f"[autonomous-loop startup drain warning] {exc}")
+
+    seen_update_ids: set[int] = set()
     last_tick = 0.0
     print("LectureLoop autonomous agent started. Listening for Telegram updates and running spaced-repetition ticks...")
     while True:
@@ -612,11 +625,15 @@ def run_autonomous_loop(
             now = datetime.now(timezone.utc)
             updates = telegram.updates(in_memory_offset, timeout=poll_timeout)
             if updates:
-                in_memory_offset = max(in_memory_offset, *(int(u["update_id"]) + 1 for u in updates))
+                in_memory_offset = max([in_memory_offset, *(int(u["update_id"]) + 1 for u in updates)])
                 data = read_json(store_path)
                 data["telegram_offset"] = in_memory_offset
                 write_json(store_path, data)
                 for update in updates:
+                    uid = int(update["update_id"])
+                    if uid in seen_update_ids:
+                        continue
+                    seen_update_ids.add(uid)
                     try:
                         process_update(data, telegram, update, materials_dir, now)
                     except Exception as exc:
