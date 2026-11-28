@@ -599,19 +599,29 @@ def run_autonomous_loop(
 
     _start_health_server_if_port_set()
     telegram = TelegramClient(token)
+    try:
+        telegram.delete_webhook()
+    except Exception as exc:
+        print(f"[autonomous-loop webhook cleanup warning] {exc}")
+
+    in_memory_offset = int(read_json(store_path).get("telegram_offset", 0))
     last_tick = 0.0
     print("LectureLoop autonomous agent started. Listening for Telegram updates and running spaced-repetition ticks...")
     while True:
         try:
             now = datetime.now(timezone.utc)
-            data = read_json(store_path)
-            next_offset = int(data.get("telegram_offset", 0))
-            updates = telegram.updates(next_offset, timeout=poll_timeout)
+            updates = telegram.updates(in_memory_offset, timeout=poll_timeout)
             if updates:
+                in_memory_offset = max(in_memory_offset, *(int(u["update_id"]) + 1 for u in updates))
+                data = read_json(store_path)
+                data["telegram_offset"] = in_memory_offset
+                write_json(store_path, data)
                 for update in updates:
-                    next_offset = max(next_offset, int(update["update_id"]) + 1)
-                    process_update(data, telegram, update, materials_dir, now)
-                data["telegram_offset"] = next_offset
+                    try:
+                        process_update(data, telegram, update, materials_dir, now)
+                    except Exception as exc:
+                        print(f"[autonomous-loop update error] {exc}")
+                data["telegram_offset"] = in_memory_offset
                 write_json(store_path, data)
             if time.monotonic() - last_tick >= tick_interval_seconds:
                 run_autonomous_tick(store_path, token, materials_dir=materials_dir, now=datetime.now(timezone.utc))
