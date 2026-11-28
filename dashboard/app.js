@@ -1,58 +1,399 @@
-const state = { catalog: [], material: null, courseId: null, view: "notes", cardIndex: 0 };
+const STORAGE_KEY = "lectureloop_progress_v1";
+
+const state = {
+  catalog: [],
+  material: null,
+  courseId: null,
+  view: "notes",
+  cardIndex: 0,
+  query: "",
+  weakCardsOnly: false,
+  retryMissedOnly: false,
+  shuffledCards: null,
+  progress: loadProgress(),
+};
+
 const select = document.querySelector("#course-select");
+const searchInput = document.querySelector("#search-input");
 const content = document.querySelector("#content");
-const status = document.querySelector("#status");
+const statusEl = document.querySelector("#status");
+const heroCourseCount = document.querySelector("#hero-course-count");
+const heroMasteryPct = document.querySelector("#hero-mastery-pct");
+const heroMiniBars = document.querySelector("#hero-mini-bars");
+const clockEl = document.querySelector("#live-clock");
+
+function updateClock() {
+  if (!clockEl) return;
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const mon = now.toLocaleString("en-US", { month: "short" }).toUpperCase();
+  const yr = now.getFullYear();
+  clockEl.textContent = `${hh}:${mm} — ${day} ${mon} ${yr}`;
+}
+updateClock();
+setInterval(updateClock, 30000);
+
+function loadProgress() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
+function saveProgress() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.progress));
+  updateHeroTelemetry();
+}
+
+function getCourseProgress(courseId = state.courseId) {
+  if (!state.progress[courseId]) {
+    state.progress[courseId] = { reviewedTopics: {}, weakCards: {}, quizResults: {} };
+  }
+  return state.progress[courseId];
+}
 
 function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[character]);
+  return String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[ch]);
 }
 
 function showEmpty() {
   content.replaceChildren(document.querySelector("#empty-template").content.cloneNode(true));
-  status.textContent = "Waiting for your first generated course";
+  statusEl.textContent = "WAITING FOR GENERATED COURSE";
+}
+
+function matchesQuery(...fields) {
+  if (!state.query) return true;
+  const q = state.query.toLowerCase();
+  return fields.some(f => String(f || "").toLowerCase().includes(q));
+}
+
+function updateHeroTelemetry() {
+  if (!state.material) return;
+  const prog = getCourseProgress();
+  const topics = state.material.topics || [];
+  const questions = state.material.quiz || [];
+  const answered = Object.keys(prog.quizResults).length;
+  const correct = Object.values(prog.quizResults).filter(Boolean).length;
+  const reviewed = topics.filter(t => prog.reviewedTopics[t.id]).length;
+  const pct = answered ? Math.round((correct / answered) * 100) : (topics.length ? Math.round((reviewed / topics.length) * 100) : 0);
+
+  if (heroMasteryPct) heroMasteryPct.textContent = `${pct}%`;
+  if (heroMiniBars) {
+    heroMiniBars.innerHTML = topics.slice(0, 3).map(t => {
+      const tQ = questions.map((q, idx) => ({ q, idx })).filter(x => x.q.topic_id === t.id);
+      const tAns = tQ.filter(x => prog.quizResults[x.idx] !== undefined);
+      const tCor = tAns.filter(x => prog.quizResults[x.idx] === true).length;
+      const tPct = tAns.length ? Math.round((tCor / tAns.length) * 100) : (prog.reviewedTopics[t.id] ? 60 : 12);
+      return `
+        <div class="mini-bar-row">
+          <span>${escapeHtml(t.title.slice(0, 26))}</span>
+          <span style="text-align:right">${tPct}%</span>
+          <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${tPct}%"></div></div>
+        </div>`;
+    }).join("");
+  }
 }
 
 async function selectCourse(courseId) {
   state.courseId = courseId;
   state.cardIndex = 0;
+  state.shuffledCards = null;
   const item = state.catalog.find(course => course.id === courseId);
   try {
     const response = await fetch(`materials/${encodeURIComponent(item.file)}`);
     if (!response.ok) throw new Error("Course material could not be loaded.");
     state.material = await response.json();
-    status.textContent = `${item.flashcard_count} flashcards · ${item.quiz_count} quiz questions`;
+    statusEl.textContent = `${item.topic_count} TOPICS · ${item.flashcard_count} CARDS · ${item.quiz_count} QUIZ`;
+    updateHeroTelemetry();
     render();
   } catch (error) {
-    status.textContent = error.message;
+    statusEl.textContent = error.message;
     showEmpty();
   }
 }
 
 function renderNotes() {
-  const topics = state.material.topics.map(topic => `<article class="topic"><h3>${escapeHtml(topic.title)}</h3><p>${escapeHtml(topic.notes)}</p></article>`).join("");
-  content.innerHTML = `<section class="summary"><h2>${escapeHtml(state.material.title)}</h2><p>${escapeHtml(state.material.summary)}</p></section><section class="topic-list">${topics}</section>`;
+  const prog = getCourseProgress();
+  const topics = (state.material.topics || []).filter(t => matchesQuery(t.title, t.notes, ...(t.key_takeaways || [])));
+  const cardsHtml = topics.map(topic => {
+    const diff = topic.difficulty || "medium";
+    const reviewed = Boolean(prog.reviewedTopics[topic.id]);
+    const takeaways = (topic.key_takeaways || []).length
+      ? `<ul class="takeaways">${topic.key_takeaways.map(k => `<li>${escapeHtml(k)}</li>`).join("")}</ul>`
+      : "";
+    return `
+      <article class="topic">
+        <div class="topic-header">
+          <h3>${escapeHtml(topic.title)}</h3>
+          <div class="toolbar-group">
+            <span class="badge badge-${escapeHtml(diff)}">${escapeHtml(diff)}</span>
+            <button class="ghost-button ${reviewed ? "is-active" : ""}" data-review-topic="${escapeHtml(topic.id)}" type="button">
+              ${reviewed ? "✓ REVIEWED" : "MARK REVIEWED"}
+            </button>
+          </div>
+        </div>
+        <p>${escapeHtml(topic.notes)}</p>
+        ${takeaways}
+      </article>`;
+  }).join("");
+
+  content.innerHTML = `
+    <section class="summary">
+      <h2>${escapeHtml(state.material.title)}</h2>
+      <p>${escapeHtml(state.material.summary)}</p>
+    </section>
+    <section class="topic-list">${cardsHtml || '<p class="empty-state">No topics match your filter.</p>'}</section>`;
+
+  content.querySelectorAll("[data-review-topic]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.reviewTopic;
+      prog.reviewedTopics[id] = !prog.reviewedTopics[id];
+      saveProgress();
+      renderNotes();
+    });
+  });
+}
+
+function getActiveCards() {
+  const prog = getCourseProgress();
+  let cards = (state.shuffledCards || state.material.flashcards || []).map(c => ({ ...c, _id: `${c.topic_id}:${c.front}` }));
+  if (state.weakCardsOnly) cards = cards.filter(c => prog.weakCards[c._id]);
+  if (state.query) cards = cards.filter(c => matchesQuery(c.front, c.back, c.topic_id));
+  return cards;
 }
 
 function renderCards() {
-  const cards = state.material.flashcards || [];
-  if (!cards.length) return showEmpty();
+  const prog = getCourseProgress();
+  const cards = getActiveCards();
+  const weakCount = Object.values(prog.weakCards).filter(Boolean).length;
+  const toolbar = `
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <button class="ghost-button" id="shuffle-cards" type="button">SHUFFLE</button>
+        <button class="ghost-button ${state.weakCardsOnly ? "is-active" : ""}" id="toggle-weak-cards" type="button">
+          NEEDS REVIEW (${weakCount})
+        </button>
+      </div>
+      <span class="mono-tag">SPACE = FLIP · ← / → = NAVIGATE</span>
+    </div>`;
+
+  if (!cards.length) {
+    content.innerHTML = `${toolbar}<section class="empty-state"><h3>NO MATCHING FLASHCARDS</h3><p>Clear your filter or switch off Needs Review.</p></section>`;
+    bindCardToolbar();
+    return;
+  }
+
+  state.cardIndex = Math.min(state.cardIndex, cards.length - 1);
   const card = cards[state.cardIndex];
-  content.innerHTML = `<div class="card-layout"><button class="round-button" id="previous-card" type="button" aria-label="Previous flashcard">‹</button><article class="flashcard" id="flashcard"><span class="card-label">Flashcard ${state.cardIndex + 1} of ${cards.length}</span><h2>${escapeHtml(card.front)}</h2><button class="button" id="reveal-card" type="button">Reveal answer</button><p class="answer"><strong>Answer</strong><br>${escapeHtml(card.back)}</p></article><button class="round-button" id="next-card" type="button" aria-label="Next flashcard">›</button></div>`;
-  document.querySelector("#reveal-card").addEventListener("click", event => { document.querySelector("#flashcard").classList.add("is-revealed"); event.currentTarget.remove(); });
-  document.querySelector("#previous-card").addEventListener("click", () => { state.cardIndex = (state.cardIndex - 1 + cards.length) % cards.length; renderCards(); });
-  document.querySelector("#next-card").addEventListener("click", () => { state.cardIndex = (state.cardIndex + 1) % cards.length; renderCards(); });
+  const isWeak = Boolean(prog.weakCards[card._id]);
+
+  content.innerHTML = `
+    ${toolbar}
+    <div class="card-layout">
+      <button class="round-button" id="previous-card" type="button" aria-label="Previous flashcard">‹</button>
+      <article class="flashcard" id="flashcard">
+        <span class="card-label">CARD ${state.cardIndex + 1} / ${cards.length} · ${escapeHtml(card.topic_id)}</span>
+        <h2>${escapeHtml(card.front)}</h2>
+        <div class="card-actions">
+          <button class="button" id="reveal-card" type="button">REVEAL ANSWER</button>
+        </div>
+        <div class="answer">
+          <p><strong>ANSWER:</strong> ${escapeHtml(card.back)}</p>
+          <div class="card-actions">
+            <button class="button button-amber" id="mark-weak" type="button">${isWeak ? "STILL NEEDS REVIEW" : "NEEDS REVIEW"}</button>
+            <button class="button" id="mark-known" type="button">GOT IT ✓</button>
+          </div>
+        </div>
+      </article>
+      <button class="round-button" id="next-card" type="button" aria-label="Next flashcard">›</button>
+    </div>`;
+
+  bindCardToolbar();
+  document.querySelector("#reveal-card").addEventListener("click", event => {
+    document.querySelector("#flashcard").classList.add("is-revealed");
+    event.currentTarget.remove();
+  });
+  document.querySelector("#previous-card").addEventListener("click", () => {
+    state.cardIndex = (state.cardIndex - 1 + cards.length) % cards.length;
+    renderCards();
+  });
+  document.querySelector("#next-card").addEventListener("click", () => {
+    state.cardIndex = (state.cardIndex + 1) % cards.length;
+    renderCards();
+  });
+  document.querySelector("#mark-weak").addEventListener("click", () => {
+    prog.weakCards[card._id] = true;
+    saveProgress();
+    state.cardIndex = (state.cardIndex + 1) % cards.length;
+    renderCards();
+  });
+  document.querySelector("#mark-known").addEventListener("click", () => {
+    delete prog.weakCards[card._id];
+    saveProgress();
+    state.cardIndex = (state.cardIndex + 1) % Math.max(1, getActiveCards().length);
+    renderCards();
+  });
+}
+
+function bindCardToolbar() {
+  document.querySelector("#shuffle-cards")?.addEventListener("click", () => {
+    const copy = [...(state.material.flashcards || [])];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    state.shuffledCards = copy;
+    state.cardIndex = 0;
+    renderCards();
+  });
+  document.querySelector("#toggle-weak-cards")?.addEventListener("click", () => {
+    state.weakCardsOnly = !state.weakCardsOnly;
+    state.cardIndex = 0;
+    renderCards();
+  });
+}
+
+function scoreResponse(userText, expectedText) {
+  const clean = s => s.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length > 3);
+  const expectedWords = new Set(clean(expectedText));
+  if (!expectedWords.size) return 1;
+  const userWords = new Set(clean(userText));
+  let hits = 0;
+  expectedWords.forEach(w => { if (userWords.has(w)) hits++; });
+  return hits / expectedWords.size;
 }
 
 function renderQuiz() {
-  const questions = (state.material.quiz || []).map((item, index) => `<article class="question" id="question-${index}"><h3>Question ${index + 1}</h3><p>${escapeHtml(item.question)}</p><button class="button reveal-answer" type="button" data-target="question-${index}">Reveal answer</button><p class="quiz-answer answer"><strong>Answer</strong><br>${escapeHtml(item.answer)}</p></article>`).join("");
-  content.innerHTML = `<section class="question-list">${questions}</section>`;
-  content.querySelectorAll(".reveal-answer").forEach(button => button.addEventListener("click", () => { document.querySelector(`#${button.dataset.target}`).classList.add("is-revealed"); button.remove(); }));
+  const prog = getCourseProgress();
+  let questions = (state.material.quiz || []).map((q, idx) => ({ ...q, _idx: idx }));
+  if (state.retryMissedOnly) questions = questions.filter(q => prog.quizResults[q._idx] === false);
+  if (state.query) questions = questions.filter(q => matchesQuery(q.question, q.answer, q.topic_id));
+
+  const totalAnswered = Object.keys(prog.quizResults).length;
+  const totalCorrect = Object.values(prog.quizResults).filter(Boolean).length;
+  const missedCount = Object.values(prog.quizResults).filter(v => v === false).length;
+
+  const toolbar = `
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <span class="mono-tag">SCORE: <strong class="accent-lime">${totalCorrect}/${totalAnswered}</strong></span>
+        <button class="ghost-button ${state.retryMissedOnly ? "is-active" : ""}" id="toggle-missed" type="button">
+          RETRY MISSED (${missedCount})
+        </button>
+      </div>
+      <button class="ghost-button" id="clear-quiz" type="button">RESET QUIZ</button>
+    </div>`;
+
+  const listHtml = questions.map(item => {
+    const prev = prog.quizResults[item._idx];
+    const badge = prev === true ? '<span class="badge badge-low">CORRECT</span>' : prev === false ? '<span class="badge badge-high">NEEDS REVIEW</span>' : "";
+    const hintBtn = item.hint ? `<button class="ghost-button show-hint" type="button" data-hint="${escapeHtml(item.hint)}">HINT</button>` : "";
+    return `
+      <article class="question" id="question-${item._idx}">
+        <div class="topic-header">
+          <h3>Q${item._idx + 1} // ${escapeHtml(item.topic_id)}</h3>
+          ${badge}
+        </div>
+        <p>${escapeHtml(item.question)}</p>
+        <textarea class="quiz-input" placeholder="TYPE YOUR ANSWER TO SELF-CHECK…"></textarea>
+        <div class="quiz-actions">
+          <button class="button check-answer" type="button" data-idx="${item._idx}">CHECK ANSWER</button>
+          ${hintBtn}
+          <button class="ghost-button mark-result" type="button" data-idx="${item._idx}" data-ok="true">✓ GOT IT</button>
+          <button class="ghost-button mark-result" type="button" data-idx="${item._idx}" data-ok="false">✗ MISSED</button>
+        </div>
+        <div class="hint-slot"></div>
+        <div class="quiz-answer">
+          <strong>REFERENCE ANSWER:</strong><br>${escapeHtml(item.answer)}
+          <div class="quiz-feedback"></div>
+        </div>
+      </article>`;
+  }).join("");
+
+  content.innerHTML = `${toolbar}<section class="question-list">${listHtml || '<p class="empty-state">No matching quiz questions.</p>'}</section>`;
+
+  document.querySelector("#toggle-missed")?.addEventListener("click", () => { state.retryMissedOnly = !state.retryMissedOnly; renderQuiz(); });
+  document.querySelector("#clear-quiz")?.addEventListener("click", () => { prog.quizResults = {}; saveProgress(); renderQuiz(); });
+  content.querySelectorAll(".show-hint").forEach(btn => {
+    btn.addEventListener("click", () => {
+      btn.closest(".question").querySelector(".hint-slot").innerHTML = `<p class="hint-text">// HINT: ${escapeHtml(btn.dataset.hint)}</p>`;
+      btn.remove();
+    });
+  });
+  content.querySelectorAll(".check-answer").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const card = btn.closest(".question");
+      const idx = Number(btn.dataset.idx);
+      const item = state.material.quiz[idx];
+      const userAnswer = card.querySelector(".quiz-input").value.trim();
+      card.classList.add("is-revealed");
+      const fb = card.querySelector(".quiz-feedback");
+      if (userAnswer) {
+        const sim = scoreResponse(userAnswer, item.answer);
+        const passed = sim >= 0.45;
+        prog.quizResults[idx] = passed;
+        saveProgress();
+        fb.className = `quiz-feedback ${passed ? "is-good" : "is-warn"}`;
+        fb.textContent = passed
+          ? `STRONG MATCH (${Math.round(sim * 100)}% KEY CONCEPT OVERLAP). MARKED CORRECT.`
+          : `PARTIAL MATCH (${Math.round(sim * 100)}% OVERLAP). SCHEDULED FOR 1-DAY REVIEW.`;
+      }
+    });
+  });
+  content.querySelectorAll(".mark-result").forEach(btn => {
+    btn.addEventListener("click", () => {
+      prog.quizResults[Number(btn.dataset.idx)] = btn.dataset.ok === "true";
+      saveProgress();
+      renderQuiz();
+    });
+  });
+}
+
+function renderMastery() {
+  const prog = getCourseProgress();
+  const topics = state.material.topics || [];
+  const questions = state.material.quiz || [];
+  const reviewedCount = topics.filter(t => prog.reviewedTopics[t.id]).length;
+  const answered = Object.keys(prog.quizResults).length;
+  const correct = Object.values(prog.quizResults).filter(Boolean).length;
+  const accuracy = answered ? Math.round((correct / answered) * 100) : 0;
+
+  const topicRows = topics.map(t => {
+    const tQ = questions.map((q, idx) => ({ q, idx })).filter(x => x.q.topic_id === t.id);
+    const tAns = tQ.filter(x => prog.quizResults[x.idx] !== undefined);
+    const tCor = tAns.filter(x => prog.quizResults[x.idx] === true).length;
+    const pct = tAns.length ? Math.round((tCor / tAns.length) * 100) : (prog.reviewedTopics[t.id] ? 60 : 0);
+    const color = pct < 60 ? "var(--red)" : pct < 85 ? "var(--blue)" : "var(--lime)";
+    const priority = pct < 60 ? "HIGH PRIORITY (1D)" : pct < 85 ? "MEDIUM (3D)" : "MASTERED (7D+)";
+    return `
+      <article class="mastery-card">
+        <div class="topic-header">
+          <h3>${escapeHtml(t.title)}</h3>
+          <span class="mono-tag">${pct}% · ${priority}</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width:${pct}%; background:${color};"></div>
+        </div>
+      </article>`;
+  }).join("");
+
+  content.innerHTML = `
+    <div class="stats-grid">
+      <div class="stat-box"><div class="stat-val">${reviewedCount}/${topics.length}</div><div class="stat-lbl">TOPICS REVIEWED</div></div>
+      <div class="stat-box"><div class="stat-val">${accuracy}%</div><div class="stat-lbl">QUIZ ACCURACY (${correct}/${answered})</div></div>
+      <div class="stat-box"><div class="stat-val">${Object.values(prog.weakCards).filter(Boolean).length}</div><div class="stat-lbl">WEAK CARDS FLAGGED</div></div>
+    </div>
+    <section class="mastery-list">${topicRows}</section>`;
 }
 
 function render() {
   if (!state.material) return showEmpty();
   if (state.view === "cards") return renderCards();
   if (state.view === "quiz") return renderQuiz();
+  if (state.view === "mastery") return renderMastery();
   renderNotes();
 }
 
@@ -62,20 +403,39 @@ document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", (
   state.view = tab.dataset.view;
   render();
 }));
+
 select.addEventListener("change", () => selectCourse(select.value));
+searchInput.addEventListener("input", () => {
+  state.query = searchInput.value.trim();
+  state.cardIndex = 0;
+  render();
+});
+
+document.addEventListener("keydown", event => {
+  if (state.view !== "cards" || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+  if (event.code === "Space") {
+    const btn = document.querySelector("#reveal-card");
+    if (btn) { event.preventDefault(); btn.click(); }
+  } else if (event.code === "ArrowRight") {
+    document.querySelector("#next-card")?.click();
+  } else if (event.code === "ArrowLeft") {
+    document.querySelector("#previous-card")?.click();
+  }
+});
 
 async function start() {
   try {
     const response = await fetch("materials/index.json");
-    if (!response.ok) throw new Error("The course catalog is not available yet.");
+    if (!response.ok) throw new Error("Course catalog unavailable.");
     const catalog = await response.json();
     state.catalog = Array.isArray(catalog.courses) ? catalog.courses : [];
+    if (heroCourseCount) heroCourseCount.textContent = `${String(state.catalog.length).padStart(2, "0")} COURSES`;
     if (!state.catalog.length) return showEmpty();
     select.innerHTML = state.catalog.map(item => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.title)}</option>`).join("");
     select.disabled = false;
     await selectCourse(state.catalog[0].id);
   } catch (error) {
-    status.textContent = error.message;
+    statusEl.textContent = error.message;
     showEmpty();
   }
 }

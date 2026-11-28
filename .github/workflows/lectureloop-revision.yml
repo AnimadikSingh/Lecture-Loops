@@ -22,18 +22,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: 'pip'
       - run: pip install -r requirements.txt
       - name: Process Telegram commands first
         if: env.TELEGRAM_WEBHOOK_URL == ''
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        run: python -m lectureloop.cli updates --store data/students.json
+        run: python -m lectureloop.cli updates --store data/students.json --materials materials | tee updates.log
       - name: Send due revision challenges
         if: env.TELEGRAM_WEBHOOK_URL == ''
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-        run: python -m lectureloop.cli dispatch --store data/students.json
+        run: python -m lectureloop.cli dispatch --store data/students.json --materials materials | tee dispatch.log
+      - name: Publish revision summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### LectureLoop Revision Agent"
+            [ -f updates.log ] && echo "- Updates: $(cat updates.log)"
+            [ -f dispatch.log ] && echo "- Dispatch: $(cat dispatch.log)"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Persist Telegram cursor and next review dates
         run: |
           git config user.name "lectureloop-bot"
@@ -41,4 +52,3 @@ jobs:
           git add data/students.json
           git diff --cached --quiet || git commit -m "chore: update LectureLoop revision state"
           git push
-

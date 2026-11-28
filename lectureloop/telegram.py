@@ -12,9 +12,10 @@ class TelegramClient:
     def __init__(self, token: str) -> None:
         if not token.strip():
             raise ValueError("TELEGRAM_BOT_TOKEN is required")
+        self.token = token
         self.base_url = f"https://api.telegram.org/bot{token}"
 
-    def _post(self, method: str, payload: dict[str, Any]) -> Any:
+    def _post(self, method: str, payload: dict[str, Any], timeout: int = 20) -> Any:
         request = urllib.request.Request(
             f"{self.base_url}/{method}",
             data=json.dumps(payload).encode("utf-8"),
@@ -22,7 +23,7 @@ class TelegramClient:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=20) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 body = json.loads(response.read().decode("utf-8"))
         except urllib.error.URLError as exc:
             raise RuntimeError(f"Telegram {method} failed: {exc.reason}") from exc
@@ -37,7 +38,20 @@ class TelegramClient:
             f"⚡ Quick challenge: {question}\n\n"
             "Reply with your answer. I will update your revision schedule, or use /status to see your learning profile."
         )
-        self.send_message(chat_id, text)
+        buttons = [
+            {"text": "💡 Hint", "callback_data": "action|hint"},
+            {"text": "⏭️ Skip", "callback_data": "action|skip"},
+            {"text": "📊 Status", "callback_data": "action|status"},
+        ]
+        self._post("sendMessage", {"chat_id": chat_id, "text": text, "reply_markup": {"inline_keyboard": [buttons]}})
+
+    def send_quiz_prompt(self, chat_id: str | int, topic_title: str, question: str) -> None:
+        text = f"Quiz ({topic_title}): {question}\n\nReply with your answer and I will grade it."
+        buttons = [
+            {"text": "💡 Hint", "callback_data": "action|hint"},
+            {"text": "⏭️ Skip", "callback_data": "action|skip"},
+        ]
+        self._post("sendMessage", {"chat_id": chat_id, "text": text, "reply_markup": {"inline_keyboard": [buttons]}})
 
     def send_message(self, chat_id: str | int, text: str) -> None:
         for part in _message_chunks(text):
@@ -54,8 +68,29 @@ class TelegramClient:
     def answer_callback(self, callback_id: str) -> None:
         self._post("answerCallbackQuery", {"callback_query_id": callback_id})
 
-    def updates(self, offset: int) -> list[dict[str, Any]]:
-        return self._post("getUpdates", {"offset": offset, "timeout": 0, "allowed_updates": ["message", "callback_query"]})
+    def updates(self, offset: int, timeout: int = 0) -> list[dict[str, Any]]:
+        return self._post(
+            "getUpdates",
+            {"offset": offset, "timeout": timeout, "allowed_updates": ["message", "callback_query"]},
+            timeout=max(20, timeout + 10),
+        )
+
+    def download_file(self, file_id: str, dest_dir: Any, filename: str) -> Any:
+        from pathlib import Path
+
+        info = self._post("getFile", {"file_id": file_id})
+        remote_path = str(info["file_path"])
+        url = f"https://api.telegram.org/file/bot{self.token}/{remote_path}"
+        out_dir = Path(dest_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        safe_name = Path(filename).name or Path(remote_path).name
+        dest = out_dir / safe_name
+        try:
+            with urllib.request.urlopen(url, timeout=60) as resp:
+                dest.write_bytes(resp.read())
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"Telegram file download failed: {exc.reason}") from exc
+        return dest
 
     def set_webhook(self, url: str, secret_token: str) -> None:
         if not url.startswith("https://"):

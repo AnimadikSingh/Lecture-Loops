@@ -8,16 +8,20 @@ on:
   workflow_dispatch:
     inputs:
       course_id:
-        description: Course identifier, for example dbms-unit-2
-        required: true
+        description: Course identifier (leave blank for batch auto-slug)
+        required: false
         type: string
       source_path:
-        description: Repository path to a .txt, .md, or text-based .pdf lecture source
+        description: Repository path to a lecture file (.txt, .md, .pdf, .mp3, .wav, .m4a, .mp4)
         required: true
         type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: lectureloop-ingest
+  cancel-in-progress: false
 
 jobs:
   generate-materials:
@@ -29,36 +33,42 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: 'pip'
       - run: pip install -r requirements.txt
-      - name: Determine lecture source
-        id: source
+      - name: Generate study material
+        id: ingest
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         shell: bash
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            source_path="${{ inputs.source_path }}"
-            course_id="${{ inputs.course_id }}"
-          else
-            mapfile -t sources < <(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" -- lectures/ | grep -E '\.(txt|md|pdf)$' || true)
-            if [ "${#sources[@]}" -ne 1 ]; then
-              echo "Automatic material generation needs exactly one supported lecture file in a commit. Use Run workflow for multiple files."
-              exit 1
+            src="${{ inputs.source_path }}"
+            cid="${{ inputs.course_id }}"
+            if [ -z "$cid" ]; then
+              python -m lectureloop.cli ingest-batch --sources "$src" --materials-dir materials --store data/students.json | tee ingest.log
+            else
+              python -m lectureloop.cli ingest --course "$cid" --source "$src" --output "materials/${cid}.json" --store data/students.json | tee ingest.log
             fi
-            source_path="${sources[0]}"
-            filename="$(basename "$source_path")"
-            course_id="${filename%.*}"
-            course_id="$(echo "$course_id" | tr '[:upper:]_' '[:lower:]-' | sed -E 's/[^a-z0-9-]+/-/g; s/^-+|-+$//g')"
+          else
+            mapfile -t sources < <(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" -- lectures/ | grep -iE '\.(txt|md|pdf|mp3|wav|m4a|ogg|flac|aac|mp4|webm|mov)$' || true)
+            if [ "${#sources[@]}" -eq 0 ]; then
+              echo "No supported lecture files changed in lectures/."
+              exit 0
+            fi
+            python -m lectureloop.cli ingest-batch --sources "${sources[@]}" --materials-dir materials --store data/students.json | tee ingest.log
           fi
-          echo "source_path=$source_path" >> "$GITHUB_OUTPUT"
-          echo "course_id=$course_id" >> "$GITHUB_OUTPUT"
-      - name: Generate study material
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python -m lectureloop.cli ingest --course "${{ steps.source.outputs.course_id }}" --source "${{ steps.source.outputs.source_path }}" --output "materials/${{ steps.source.outputs.course_id }}.json" --store data/students.json
+          {
+            echo "### LectureLoop Material Agent"
+            echo '```'
+            cat ingest.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify suite integrity
+        run: python -m pytest -q
       - name: Save generated study material
         run: |
           git config user.name "lectureloop-bot"
           git config user.email "lectureloop-bot@users.noreply.github.com"
           git add materials/ data/students.json
-          git diff --cached --quiet || git commit -m "docs: generate ${{ steps.source.outputs.course_id }} study material"
+          git diff --cached --quiet || git commit -m "docs: generate LectureLoop study materials"
           git push
-

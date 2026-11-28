@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
+import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .content import assess_answer, extract_source, generate_materials
-from .materials import read_catalog, read_material, sync_student_topics, update_catalog
+from .content import (
+    answer_student_doubt,
+    assess_answer,
+    extract_source_smart,
+    generate_materials,
+    generate_remedial_question,
+)
+from .materials import pick_next_question, read_catalog, read_material, sync_student_topics, update_catalog
 from .models import TopicPerformance
-from .scheduler import mastery_label, next_review_at
+from .scheduler import mastery_label, next_ease_factor, next_review_at, progress_bar, rank_weak_topics
 from .store import due_revisions, find_student, read_json, write_json
 from .telegram import TelegramClient
 
@@ -17,9 +25,8 @@ from .telegram import TelegramClient
 def ingest(source_path: Path, course_id: str, output_path: Path, store_path: Path | None = None) -> dict[str, Any]:
     if not course_id.replace("-", "").replace("_", "").isalnum():
         raise ValueError("course_id may contain only letters, numbers, hyphens, and underscores")
-    materials = generate_materials(extract_source(source_path), course_id)
+    materials = generate_materials(extract_source_smart(source_path), course_id)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    import json
     output_path.write_text(json.dumps(materials, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     update_catalog(output_path.parent, course_id, materials)
     if store_path:
@@ -27,7 +34,28 @@ def ingest(source_path: Path, course_id: str, output_path: Path, store_path: Pat
     return materials
 
 
-def dispatch_reminders(store_path: Path, token: str, now: datetime | None = None) -> int:
+def _select_question_for_topic(
+    materials_dir: Path, topic_key: str, raw_topic: dict[str, Any]
+) -> dict[str, str]:
+    """Pick next quiz question, or generate a remedial question when student repeatedly struggles."""
+    misconceptions = raw_topic.get("misconceptions") or []
+    attempts = int(raw_topic.get("attempts", 0))
+    streak = int(raw_topic.get("streak", 0))
+    if misconceptions and streak == 0 and attempts >= 2 and os.getenv("GEMINI_API_KEY") and ":" in topic_key:
+        course_id, topic_id = topic_key.split(":", 1)
+        try:
+            material = read_material(materials_dir, course_id)
+            topic_meta = next((t for t in material.get("topics", []) if t.get("id") == topic_id), None)
+            if topic_meta:
+                return generate_remedial_question(str(topic_meta["title"]), str(topic_meta["notes"]), list(misconceptions))
+        except Exception:
+            pass
+    return pick_next_question(materials_dir, topic_key, raw_topic)
+
+
+def dispatch_reminders(
+    store_path: Path, token: str, now: datetime | None = None, materials_dir: Path = Path("materials")
+) -> int:
     now = now or datetime.now(timezone.utc)
     data = read_json(store_path)
     telegram = TelegramClient(token)
@@ -47,13 +75,19 @@ def dispatch_reminders(store_path: Path, token: str, now: datetime | None = None
         if student.get("active_revision"):
             continue
         raw_topic = student["topics"][revision.topic_id]
+        chosen = _select_question_for_topic(materials_dir, revision.topic_id, raw_topic)
+        raw_topic["last_question"] = chosen["question"]
+        raw_topic["last_answer"] = chosen["answer"]
+        raw_topic["last_hint"] = chosen.get("hint", "")
         telegram.send_revision(
             str(student["telegram_chat_id"]),
             revision.topic.title,
-            str(raw_topic.get("last_question", f"Explain {revision.topic.title} in your own words.")),
+            chosen["question"],
             mastery_label(revision.topic),
         )
         student["active_revision"] = revision.topic_id
+        student["active_revision_at"] = now.isoformat()
+        student.pop("active_revision_nudged", None)
         # Reserve the next review before this state is persisted so this topic is not resent next run.
         raw_topic["next_review_at"] = next_review_at(revision.topic, now).isoformat()
         delivered += 1
@@ -62,15 +96,200 @@ def dispatch_reminders(store_path: Path, token: str, now: datetime | None = None
     return delivered
 
 
-def update_topic_after_attempt(raw_topic: dict[str, Any], correct: bool, now: datetime) -> TopicPerformance:
+def update_topic_after_attempt(
+    raw_topic: dict[str, Any],
+    correct: bool,
+    now: datetime,
+    score: float | None = None,
+    misconception: str | None = None,
+) -> TopicPerformance:
     """Record one answer and immediately calculate a revision date from the new mastery."""
     raw_topic["attempts"] = int(raw_topic.get("attempts", 0)) + 1
     raw_topic["correct"] = int(raw_topic.get("correct", 0)) + int(correct)
+    raw_topic["streak"] = (int(raw_topic.get("streak", 0)) + 1) if correct else 0
+    raw_topic["ease_factor"] = next_ease_factor(float(raw_topic.get("ease_factor", 2.5)), correct, score)
+    raw_topic["last_reviewed_at"] = now.isoformat()
+    if misconception and misconception.strip() and not correct:
+        history = list(raw_topic.get("misconceptions", []))
+        history.append(misconception.strip())
+        raw_topic["misconceptions"] = history[-5:]
     topic = TopicPerformance.from_dict(raw_topic)
     raw_topic["next_review_at"] = next_review_at(topic, now).isoformat()
     return topic
 
 
+def _register_or_get_student(
+    data: dict[str, Any], chat: dict[str, Any], materials_dir: Path, now: datetime
+) -> tuple[dict[str, Any], bool]:
+    """Auto-onboard any new Telegram user and enroll them in all available courses."""
+    chat_id = str(chat.get("id", ""))
+    existing = find_student(data, chat_id)
+    if existing is not None:
+        return existing, False
+    username = str(chat.get("username") or chat.get("first_name") or f"tg-{chat_id}")
+    student: dict[str, Any] = {
+        "student_id": f"tg-{chat_id}",
+        "name": username,
+        "telegram_chat_id": chat_id,
+        "timezone": "UTC",
+        "courses": [],
+        "topics": {},
+    }
+    for entry in read_catalog(materials_dir):
+        cid = str(entry["id"])
+        student["courses"].append(cid)
+        try:
+            material = read_material(materials_dir, cid)
+        except ValueError:
+            continue
+        quiz_by_topic = {q["topic_id"]: q for q in material.get("quiz", [])}
+        for item in material.get("topics", []):
+            tkey = f"{cid}:{item['id']}"
+            quiz = quiz_by_topic.get(item["id"], {})
+            student["topics"][tkey] = {
+                "title": item["title"],
+                "attempts": 0,
+                "correct": 0,
+                "streak": 0,
+                "ease_factor": 2.5,
+                "difficulty": str(item.get("difficulty", "medium")).lower(),
+                "next_review_at": now.isoformat(),
+                "last_question": quiz.get("question", f"Explain {item['title']} in your own words."),
+                "last_answer": quiz.get("answer", item["notes"]),
+                "last_hint": quiz.get("hint", ""),
+                "question_cursor": 0,
+            }
+    data.setdefault("students", []).append(student)
+    return student, True
+
+
+def _format_digest(student: dict[str, Any]) -> str:
+    weak = rank_weak_topics(student.get("topics", {}), limit=3)
+    total = len(student.get("topics", {}))
+    avg = 0 if total == 0 else round(sum(TopicPerformance.from_dict(t).accuracy for t in student["topics"].values()) * 100 / total)
+    lines = [f"📚 Autonomous Study Digest — {total} topics | Avg mastery: {avg}%"]
+    if weak:
+        lines.append("\nTop focus areas:")
+        for _, perf in weak:
+            lines.append(f"• {perf.title} ({round(perf.accuracy * 100)}%)")
+    lines.append("\nReply to any question or run /weak to practice your lowest-mastery topic.")
+    return "\n".join(lines)
+
+
+def _handle_uploaded_lecture(
+    data: dict[str, Any],
+    telegram: TelegramClient,
+    message: dict[str, Any],
+    materials_dir: Path,
+    lectures_dir: Path,
+    now: datetime,
+) -> bool:
+    """Download a PDF/transcript/audio/video sent on Telegram and ingest it autonomously."""
+    import re
+    from .content import SUPPORTED_EXTENSIONS
+
+    chat_id = message["chat"]["id"]
+    attachment = message.get("document") or message.get("audio") or message.get("voice") or message.get("video")
+    if not attachment:
+        return False
+    file_id = str(attachment["file_id"])
+    raw_name = str(attachment.get("file_name") or "")
+    if not raw_name:
+        ext = ".ogg" if message.get("voice") else (".mp4" if message.get("video") else ".mp3")
+        raw_name = f"telegram-lecture-{now.strftime('%Y%m%d-%H%M%S')}{ext}"
+    suffix = Path(raw_name).suffix.lower()
+    if suffix not in SUPPORTED_EXTENSIONS:
+        telegram.send_message(chat_id, f"Unsupported file '{suffix}'. Send a .pdf, .txt, .md, .mp3, .wav, .m4a, .ogg, or .mp4.")
+        return True
+
+    telegram.send_message(chat_id, f"⏳ Processing '{raw_name}' with Gemini AI… I'll notify you once notes, flashcards, and quizzes are ready.")
+    saved_path = telegram.download_file(file_id, lectures_dir, raw_name)
+    stem = saved_path.stem.lower().replace("_", "-")
+    course_id = re.sub(r"[^a-z0-9-]+", "-", stem).strip("-") or "telegram-lecture"
+    materials = generate_materials(extract_source_smart(saved_path), course_id)
+    materials_dir.mkdir(parents=True, exist_ok=True)
+    (materials_dir / f"{course_id}.json").write_text(json.dumps(materials, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    update_catalog(materials_dir, course_id, materials)
+
+    quiz_by_topic = {item["topic_id"]: item for item in materials.get("quiz", [])}
+    for st in data.get("students", []):
+        st.setdefault("courses", [])
+        if course_id not in st["courses"]:
+            st["courses"].append(course_id)
+        topics = st.setdefault("topics", {})
+        for item in materials.get("topics", []):
+            tkey = f"{course_id}:{item['id']}"
+            quiz = quiz_by_topic.get(item["id"], {})
+            if tkey not in topics:
+                topics[tkey] = {
+                    "title": item["title"],
+                    "attempts": 0,
+                    "correct": 0,
+                    "streak": 0,
+                    "ease_factor": 2.5,
+                    "difficulty": str(item.get("difficulty", "medium")).lower(),
+                    "next_review_at": now.isoformat(),
+                    "last_question": quiz.get("question", f"Explain {item['title']} in your own words."),
+                    "last_answer": quiz.get("answer", item["notes"]),
+                    "last_hint": quiz.get("hint", ""),
+                    "question_cursor": 0,
+                }
+    telegram.send_message(
+        chat_id,
+        f"✅ Ingested '{materials['title']}' (`{course_id}`)!\n"
+        f"• {len(materials['topics'])} topics\n"
+        f"• {len(materials['flashcards'])} flashcards\n"
+        f"• {len(materials['quiz'])} quiz questions\n\n"
+        f"Try /notes {course_id}, /flashcards {course_id}, or /quiz {course_id}.",
+    )
+    return True
+
+
+def run_autonomous_tick(
+    store_path: Path,
+    token: str,
+    materials_dir: Path = Path("materials"),
+    now: datetime | None = None,
+) -> dict[str, int]:
+    """Autonomous scheduler tick: escalate stale questions, dispatch due reminders, and send daily digests."""
+    now = now or datetime.now(timezone.utc)
+    data = read_json(store_path)
+    telegram = TelegramClient(token)
+    nudged = 0
+    digests = 0
+    changed = False
+
+    for student in data.get("students", []):
+        chat_id = str(student.get("telegram_chat_id", ""))
+        if not chat_id:
+            continue
+        active_id = student.get("active_revision")
+        if active_id:
+            sent_at_raw = student.get("active_revision_at")
+            if sent_at_raw:
+                sent_at = datetime.fromisoformat(sent_at_raw)
+                if (now - sent_at).total_seconds() >= 24 * 3600 and not student.get("active_revision_nudged"):
+                    topic = student.get("topics", {}).get(active_id, {})
+                    hint = topic.get("last_hint") or "Think about the core definition from your notes."
+                    telegram.send_message(
+                        chat_id,
+                        f"👋 Quick nudge on {topic.get('title', 'your active question')}!\n💡 Hint: {hint}\n\nReply with your attempt or tap /skip.",
+                    )
+                    student["active_revision_nudged"] = True
+                    nudged += 1
+                    changed = True
+
+        today_str = now.date().isoformat()
+        if student.get("last_digest_date") != today_str and now.hour >= 14 and student.get("topics"):
+            telegram.send_message(chat_id, _format_digest(student))
+            student["last_digest_date"] = today_str
+            digests += 1
+            changed = True
+
+    if changed:
+        write_json(store_path, data)
+    delivered = dispatch_reminders(store_path, token, now=now, materials_dir=materials_dir)
+    return {"delivered": delivered, "nudged": nudged, "digests": digests}
 def _course_id(argument: str, student: dict[str, Any], materials_dir: Path) -> str:
     available = [item["id"] for item in read_catalog(materials_dir)]
     allowed = [course for course in student.get("courses", available) if course in available]
@@ -81,7 +300,7 @@ def _course_id(argument: str, student: dict[str, Any], materials_dir: Path) -> s
     raise ValueError("Choose a course: " + ", ".join(allowed or available))
 
 
-def _send_course_list(telegram: TelegramClient, chat_id: int, student: dict[str, Any], materials_dir: Path) -> None:
+def _send_course_list(telegram: TelegramClient, chat_id: int | str, student: dict[str, Any], materials_dir: Path) -> None:
     catalog = read_catalog(materials_dir)
     courses = [item for item in catalog if item["id"] in student.get("courses", [entry["id"] for entry in catalog])]
     if not courses:
@@ -89,8 +308,64 @@ def _send_course_list(telegram: TelegramClient, chat_id: int, student: dict[str,
         return
     lines = ["Your courses:"]
     lines.extend(f"- {item['title']} (`{item['id']}`): {item['flashcard_count']} cards, {item['quiz_count']} questions" for item in courses)
-    lines.append("\nUse /notes COURSE, /flashcards COURSE, or /quiz COURSE.")
+    lines.append("\nCommands: /notes COURSE, /flashcards COURSE, /quiz COURSE, /weak, /digest, /ask QUESTION")
     telegram.send_message(chat_id, "\n".join(lines))
+
+
+def _format_status(student: dict[str, Any]) -> str:
+    topics = student.get("topics", {})
+    if not topics:
+        return "No topics tracked yet. Add a lecture to get started."
+    lines = ["Your LectureLoop Mastery Profile"]
+    for topic_id, topic in topics.items():
+        perf = TopicPerformance.from_dict(topic)
+        pct = round(perf.accuracy * 100)
+        bar = progress_bar(perf.accuracy)
+        streak_txt = f" 🔥{perf.streak}" if perf.streak >= 2 else ""
+        lines.append(f"- {perf.title}: {bar} {pct}% ({mastery_label(perf)} priority{streak_txt})")
+    return "\n".join(lines)
+
+
+def _send_weak_drill(telegram: TelegramClient, chat_id: int | str, student: dict[str, Any], materials_dir: Path) -> None:
+    ranked = rank_weak_topics(student.get("topics", {}), limit=1)
+    if not ranked:
+        telegram.send_message(chat_id, "No topics available to drill yet.")
+        return
+    topic_key, perf = ranked[0]
+    raw_topic = student["topics"][topic_key]
+    chosen = _select_question_for_topic(materials_dir, topic_key, raw_topic)
+    raw_topic["last_question"] = chosen["question"]
+    raw_topic["last_answer"] = chosen["answer"]
+    raw_topic["last_hint"] = chosen.get("hint", "")
+    student["active_revision"] = topic_key
+    telegram.send_quiz_prompt(chat_id, f"{perf.title} · {round(perf.accuracy * 100)}%", chosen["question"])
+
+
+def _handle_action_callback(
+    telegram: TelegramClient, callback: dict[str, Any], student: dict[str, Any]
+) -> bool:
+    parts = str(callback.get("data", "")).split("|")
+    if len(parts) != 2 or parts[0] != "action":
+        return False
+    action = parts[1]
+    chat_id = callback["message"]["chat"]["id"]
+    telegram.answer_callback(str(callback["id"]))
+    if action == "hint":
+        topic_id = student.get("active_revision")
+        topic = student.get("topics", {}).get(topic_id)
+        hint = (topic or {}).get("last_hint") or "Think back to the core definition and key trade-offs from your notes."
+        telegram.send_message(chat_id, f"💡 Hint: {hint}")
+        return True
+    if action == "skip":
+        if student.pop("active_revision", None):
+            telegram.send_message(chat_id, "⏭️ Skipped active question. Use /quiz or /weak whenever you're ready.")
+        else:
+            telegram.send_message(chat_id, "No active question to skip.")
+        return True
+    if action == "status":
+        telegram.send_message(chat_id, _format_status(student))
+        return True
+    return False
 
 
 def _handle_flashcard_callback(telegram: TelegramClient, callback: dict[str, Any], student: dict[str, Any], materials_dir: Path) -> bool:
@@ -117,24 +392,47 @@ def process_update(data: dict[str, Any], telegram: TelegramClient, update: dict[
         chat_id = str(callback.get("message", {}).get("chat", {}).get("id", ""))
         student = find_student(data, chat_id)
         try:
-            return int(bool(student and _handle_flashcard_callback(telegram, callback, student, materials_dir)))
+            if not student:
+                return 0
+            if _handle_action_callback(telegram, callback, student):
+                return 1
+            return int(_handle_flashcard_callback(telegram, callback, student, materials_dir))
         except (ValueError, KeyError):
             return 0
     message = update.get("message", {})
     chat = message.get("chat", {})
-    command = str(message.get("text", "")).strip().split(maxsplit=1)[0].lower()
-    student = find_student(data, str(chat.get("id", "")))
-    if not student:
+    if not chat.get("id"):
         return 0
-    argument = str(message.get("text", "")).strip().partition(" ")[2].strip()
+    student, is_new = _register_or_get_student(data, chat, materials_dir, now)
+    if message.get("document") or message.get("audio") or message.get("voice") or message.get("video"):
+        return int(_handle_uploaded_lecture(data, telegram, message, materials_dir, Path("lectures"), now))
+    raw_text = str(message.get("text", "")).strip()
+    command = raw_text.split(maxsplit=1)[0].lower() if raw_text else ""
+    argument = raw_text.partition(" ")[2].strip()
     if command == "/start":
-        telegram.send_message(chat["id"], "LectureLoop is connected. Use /courses to open notes, flashcards, and quizzes; /status shows revision priorities.")
+        prefix = "Welcome! Your autonomous LectureLoop profile is now active.\n\n" if is_new else ""
+        telegram.send_message(
+            chat["id"],
+            f"{prefix}LectureLoop is connected! Send any PDF, transcript, or audio/video lecture anytime to auto-generate notes, flashcards & quizzes.\n\n"
+            "Commands:\n"
+            "/courses — list your courses\n"
+            "/notes COURSE — read study notes\n"
+            "/flashcards COURSE — interactive flashcards\n"
+            "/quiz COURSE — adaptive practice quiz\n"
+            "/weak — drill your weakest topic now\n"
+            "/ask QUESTION — Socratic tutor (or just type a question!)\n"
+            "/status — mastery profile & priorities\n"
+            "/digest — daily study summary\n"
+            "/hint | /skip — during any active question",
+        )
     elif command in {"/help", "/courses"}:
         _send_course_list(telegram, chat["id"], student, materials_dir)
     elif command == "/notes":
         try:
             material = read_material(materials_dir, _course_id(argument, student, materials_dir))
-            text = f"{material['title']} - Notes\n\n{material['summary']}\n\n" + "\n\n".join(f"{topic['title']}\n{topic['notes']}" for topic in material["topics"])
+            text = f"{material['title']} - Notes\n\n{material['summary']}\n\n" + "\n\n".join(
+                f"{topic['title']}\n{topic['notes']}" for topic in material["topics"]
+            )
             telegram.send_message(chat["id"], text)
         except ValueError as exc:
             telegram.send_message(chat["id"], str(exc))
@@ -151,38 +449,102 @@ def process_update(data: dict[str, Any], telegram: TelegramClient, update: dict[
     elif command == "/quiz":
         try:
             course_id = _course_id(argument, student, materials_dir)
-            material = read_material(materials_dir, course_id)
-            questions = material.get("quiz", [])
-            if not questions:
-                raise ValueError("This course has no quiz questions yet.")
-            item = questions[0]
-            topic_key = f"{course_id}:{item['topic_id']}"
-            raw_topic = student["topics"].get(topic_key)
-            if not raw_topic:
+            course_topics = {
+                k: v for k, v in student.get("topics", {}).items() if k.startswith(f"{course_id}:")
+            }
+            if not course_topics:
                 raise ValueError("Run the material-generation workflow again to prepare this student's quiz topics.")
-            raw_topic["last_question"], raw_topic["last_answer"] = item["question"], item["answer"]
+            topic_key, perf = rank_weak_topics(course_topics, limit=1)[0]
+            raw_topic = student["topics"][topic_key]
+            chosen = _select_question_for_topic(materials_dir, topic_key, raw_topic)
+            raw_topic["last_question"] = chosen["question"]
+            raw_topic["last_answer"] = chosen["answer"]
+            raw_topic["last_hint"] = chosen.get("hint", "")
             student["active_revision"] = topic_key
-            telegram.send_message(chat["id"], f"Quiz: {item['question']}\n\nReply with your answer and I will grade it.")
+            telegram.send_quiz_prompt(chat["id"], perf.title, chosen["question"])
         except ValueError as exc:
             telegram.send_message(chat["id"], str(exc))
+    elif command == "/weak":
+        _send_weak_drill(telegram, chat["id"], student, materials_dir)
+    elif command == "/hint":
+        topic_id = student.get("active_revision")
+        topic = student.get("topics", {}).get(topic_id)
+        if not topic:
+            telegram.send_message(chat["id"], "No active question right now. Use /quiz or /weak to start one.")
+        else:
+            hint = topic.get("last_hint") or "Focus on the core definition and why it matters."
+            telegram.send_message(chat["id"], f"💡 Hint: {hint}")
+    elif command == "/skip":
+        if student.pop("active_revision", None):
+            telegram.send_message(chat["id"], "⏭️ Skipped active question.")
+        else:
+            telegram.send_message(chat["id"], "No active question to skip.")
     elif command == "/status":
-        lines = ["Your LectureLoop priorities"]
-        for topic in student.get("topics", {}).values():
-            correct, attempts = int(topic.get("correct", 0)), int(topic.get("attempts", 0))
-            score = 0 if attempts == 0 else round(correct * 100 / attempts)
-            lines.append(f"- {topic['title']}: {score}% ({mastery_label(TopicPerformance.from_dict(topic))} priority)")
+        telegram.send_message(chat["id"], _format_status(student))
+    elif command == "/digest":
+        weak = rank_weak_topics(student.get("topics", {}), limit=3)
+        total = len(student.get("topics", {}))
+        avg = 0 if total == 0 else round(sum(TopicPerformance.from_dict(t).accuracy for t in student["topics"].values()) * 100 / total)
+        lines = [f"📚 Study Digest — {total} topics tracked | Avg mastery: {avg}%"]
+        if weak:
+            lines.append("\nTop focus areas:")
+            for _, perf in weak:
+                lines.append(f"• {perf.title} ({round(perf.accuracy * 100)}%)")
+        lines.append("\nRun /weak to practice your lowest-mastery topic now.")
         telegram.send_message(chat["id"], "\n".join(lines))
+    elif command == "/ask":
+        if not argument:
+            telegram.send_message(chat["id"], "Usage: /ask <your question about any lecture>")
+            return 1
+        catalog = read_catalog(materials_dir)
+        allowed = set(student.get("courses", [c["id"] for c in catalog]))
+        notes_chunks: list[str] = []
+        title = "your courses"
+        for item in catalog:
+            if item["id"] in allowed:
+                mat = read_material(materials_dir, item["id"])
+                title = mat.get("title", title)
+                notes_chunks.extend(f"[{t['title']}] {t['notes']}" for t in mat.get("topics", []))
+        if not notes_chunks:
+            telegram.send_message(chat["id"], "No lecture notes available yet to answer your question.")
+            return 1
+        reply = answer_student_doubt(title, "\n\n".join(notes_chunks), argument)
+        telegram.send_message(chat["id"], reply)
     elif command and not command.startswith("/"):
         topic_id = student.get("active_revision")
         topic = student.get("topics", {}).get(topic_id)
         if not topic or not topic.get("last_question") or not topic.get("last_answer"):
-            telegram.send_message(chat["id"], "I do not have an active question yet. Use /status or wait for the next revision prompt.")
+            # Autonomous conversational fallback: answer as Socratic tutor from enrolled notes
+            catalog = read_catalog(materials_dir)
+            allowed = set(student.get("courses", [c["id"] for c in catalog]))
+            notes_chunks: list[str] = []
+            title = "your courses"
+            for item in catalog:
+                if item["id"] in allowed:
+                    mat = read_material(materials_dir, item["id"])
+                    title = mat.get("title", title)
+                    notes_chunks.extend(f"[{t['title']}] {t['notes']}" for t in mat.get("topics", []))
+            if notes_chunks:
+                telegram.send_message(chat["id"], answer_student_doubt(title, "\n\n".join(notes_chunks), raw_text))
+            else:
+                telegram.send_message(chat["id"], "Send me a lecture PDF/recording or use /courses to get started!")
             return 1
         assessment = assess_answer(str(topic["last_question"]), str(topic["last_answer"]), str(message["text"]))
-        updated = update_topic_after_attempt(topic, bool(assessment["correct"]), now)
+        updated = update_topic_after_attempt(
+            topic,
+            bool(assessment["correct"]),
+            now,
+            score=assessment.get("score"),
+            misconception=assessment.get("misconception"),
+        )
         student.pop("active_revision", None)
-        result = "Correct" if assessment["correct"] else "Not quite"
-        telegram.send_message(chat["id"], f"{result}. {assessment['feedback']}\nNext {updated.title} revision: {topic['next_review_at']}.")
+        student.pop("active_revision_at", None)
+        student.pop("active_revision_nudged", None)
+        result = "✅ Correct" if assessment["correct"] else "❌ Not quite"
+        telegram.send_message(
+            chat["id"],
+            f"{result}. {assessment['feedback']}\nNext {updated.title} revision: {topic['next_review_at']}.",
+        )
     else:
         return 0
     return 1
@@ -201,4 +563,40 @@ def process_updates(store_path: Path, token: str, materials_dir: Path = Path("ma
     data["telegram_offset"] = next_offset
     write_json(store_path, data)
     return handled
+
+
+def run_autonomous_loop(
+    store_path: Path,
+    token: str,
+    materials_dir: Path = Path("materials"),
+    poll_timeout: int = 25,
+    tick_interval_seconds: int = 60,
+) -> None:
+    """Always-on autonomous Telegram agent using long-polling + proactive spaced-repetition ticks."""
+    import time
+
+    telegram = TelegramClient(token)
+    last_tick = 0.0
+    print("LectureLoop autonomous agent started. Listening for Telegram updates and running spaced-repetition ticks...")
+    while True:
+        try:
+            now = datetime.now(timezone.utc)
+            data = read_json(store_path)
+            next_offset = int(data.get("telegram_offset", 0))
+            updates = telegram.updates(next_offset, timeout=poll_timeout)
+            if updates:
+                for update in updates:
+                    next_offset = max(next_offset, int(update["update_id"]) + 1)
+                    process_update(data, telegram, update, materials_dir, now)
+                data["telegram_offset"] = next_offset
+                write_json(store_path, data)
+            if time.monotonic() - last_tick >= tick_interval_seconds:
+                run_autonomous_tick(store_path, token, materials_dir=materials_dir, now=datetime.now(timezone.utc))
+                last_tick = time.monotonic()
+        except KeyboardInterrupt:
+            print("LectureLoop autonomous agent stopped.")
+            break
+        except Exception as exc:
+            print(f"[autonomous-loop warning] {exc}")
+            time.sleep(5)
 

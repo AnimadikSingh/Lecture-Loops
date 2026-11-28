@@ -63,11 +63,51 @@ def sync_student_topics(store_path: Path, course_id: str, materials: dict[str, A
                     "title": item["title"],
                     "attempts": 0,
                     "correct": 0,
-                    "difficulty": "medium",
+                    "streak": 0,
+                    "ease_factor": 2.5,
+                    "difficulty": str(item.get("difficulty", "medium")).lower(),
                     "next_review_at": now.isoformat(),
                     "last_question": quiz.get("question", f"Explain {item['title']} in your own words."),
                     "last_answer": quiz.get("answer", item["notes"]),
+                    "last_hint": quiz.get("hint", ""),
+                    "question_cursor": 0,
                 }
                 created += 1
     write_json(store_path, data)
     return created
+
+
+def pick_next_question(materials_dir: Path, topic_key: str, raw_topic: dict[str, Any]) -> dict[str, str]:
+    """Rotate through quiz questions for a topic instead of repeating the first question forever."""
+    if ":" not in topic_key:
+        return {
+            "question": str(raw_topic.get("last_question", f"Explain {raw_topic.get('title', 'this topic')} in your own words.")),
+            "answer": str(raw_topic.get("last_answer", "")),
+            "hint": str(raw_topic.get("last_hint", "")),
+        }
+    course_id, topic_id = topic_key.split(":", 1)
+    try:
+        material = read_material(materials_dir, course_id)
+    except ValueError:
+        return {
+            "question": str(raw_topic.get("last_question", f"Explain {raw_topic.get('title', 'this topic')} in your own words.")),
+            "answer": str(raw_topic.get("last_answer", "")),
+            "hint": str(raw_topic.get("last_hint", "")),
+        }
+    topic_questions = [q for q in material.get("quiz", []) if q.get("topic_id") == topic_id]
+    if not topic_questions:
+        topic_questions = material.get("quiz", [])
+    if not topic_questions:
+        return {
+            "question": str(raw_topic.get("last_question", f"Explain {raw_topic.get('title', 'this topic')} in your own words.")),
+            "answer": str(raw_topic.get("last_answer", "")),
+            "hint": str(raw_topic.get("last_hint", "")),
+        }
+    cursor = int(raw_topic.get("question_cursor", 0)) % len(topic_questions)
+    chosen = topic_questions[cursor]
+    raw_topic["question_cursor"] = (cursor + 1) % len(topic_questions)
+    return {
+        "question": str(chosen["question"]),
+        "answer": str(chosen["answer"]),
+        "hint": str(chosen.get("hint", "")),
+    }

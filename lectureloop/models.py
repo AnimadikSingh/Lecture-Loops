@@ -13,6 +13,8 @@ class TopicPerformance:
     attempts: int
     correct: int
     difficulty: str = "medium"
+    streak: int = 0
+    ease_factor: float = 2.5
 
     @property
     def accuracy(self) -> float:
@@ -24,11 +26,15 @@ class TopicPerformance:
         correct = int(raw.get("correct", 0))
         if attempts < 0 or correct < 0 or correct > attempts:
             raise ValueError("correct must be between 0 and attempts")
+        streak = max(0, int(raw.get("streak", 0)))
+        ease_factor = max(1.3, min(3.0, float(raw.get("ease_factor", 2.5))))
         return cls(
             title=str(raw["title"]).strip(),
             attempts=attempts,
             correct=correct,
             difficulty=str(raw.get("difficulty", "medium")).lower(),
+            streak=streak,
+            ease_factor=ease_factor,
         )
 
 

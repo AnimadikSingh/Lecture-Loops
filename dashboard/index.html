@@ -3,35 +3,133 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>LectureLoop Study Dashboard</title>
+    <title>LECTURELOOP // ADAPTIVE STUDY ENGINE</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
+    <div class="grid-overlay" aria-hidden="true"></div>
+
     <header class="topbar">
-      <div>
-        <p class="eyebrow">LECTURELOOP</p>
-        <h1>Study dashboard</h1>
+      <div class="topbar-left">
+        <span class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </span>
+        <span class="mono-tag">[LECTURELOOP // OS]</span>
       </div>
-      <p class="status" id="status">Loading your study material…</p>
+      <div class="topbar-center">
+        <span class="wordmark">LECTURE<span class="wordmark-o">O</span>P</span>
+      </div>
+      <div class="topbar-right">
+        <a class="cta-pill" href="#workspace">
+          <span>STUDY ENGINE</span>
+          <span class="cta-arrow">↗</span>
+        </a>
+      </div>
     </header>
-    <main>
-      <section class="course-picker" aria-label="Course selection">
-        <label for="course-select">Choose a course</label>
-        <select id="course-select" disabled>
-          <option>Loading…</option>
-        </select>
+
+    <section class="hero">
+      <div class="hero-watermark" aria-hidden="true">LECTURELOOP</div>
+      <div class="hero-meta-row">
+        <p class="mono-meta">AUTONOMOUS STUDY AGENT THAT TURNS<br>LECTURES &amp; SLIDES INTO ACTIVE MASTERY.</p>
+        <div class="mono-clock" id="live-clock">00:00 — 28 NOV 2026</div>
+      </div>
+
+      <div class="hero-grid">
+        <div class="hero-headline-wrap">
+          <h1 class="hero-title">
+            FROM RAW<br>
+            LECTURES TO SHARP<br>
+            <span class="accent-lime">MASTERY.</span>
+          </h1>
+          <div class="hero-actions">
+            <span class="mono-copy">© 2026 — AUTONOMOUS LOOP</span>
+            <a class="cta-pill" href="#workspace">
+              <span>LAUNCH WORKSPACE</span>
+              <span class="cta-arrow">↗</span>
+            </a>
+          </div>
+        </div>
+
+        <aside class="hero-card">
+          <div class="hero-card-head">
+            <span class="mono-tag">ACTIVE COURSE // TELEMETRY</span>
+            <span class="mono-tag accent-lime" id="hero-course-count">00 COURSES</span>
+          </div>
+          <div class="hero-stat-big" id="hero-mastery-pct">0%</div>
+          <p class="hero-card-sub" id="status">INITIALIZING STUDY MATRIX…</p>
+          <div class="hero-mini-bars" id="hero-mini-bars"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="pillars-section">
+      <div class="pillars-header">
+        <div>
+          <span class="mono-tag">[00 // SYSTEM ARCHITECTURE]</span>
+          <h2 class="section-title">LESS NOISE.<br>MORE <span class="accent-lime">RETENTION.</span></h2>
+        </div>
+        <p class="mono-meta">OBSERVE → UNDERSTAND → REASON → DECIDE → ACT → LEARN</p>
+      </div>
+      <div class="pillars-grid">
+        <div class="pillar-card">
+          <span class="pillar-num">01</span>
+          <h3>MULTIMODAL INGEST</h3>
+          <p>PDFs, transcripts, and audio/video recordings parsed into structured notes &amp; concepts.</p>
+        </div>
+        <div class="pillar-card">
+          <span class="pillar-num">02</span>
+          <h3>SM-2 SPACED ENGINE</h3>
+          <p>Weak topics (&lt;60%) return in 1 day. Mastered concepts scale up to 3–30 days.</p>
+        </div>
+        <div class="pillar-card">
+          <span class="pillar-num">03</span>
+          <h3>AUTONOMOUS TELEGRAM</h3>
+          <p>Self-onboarding, direct file uploads, Socratic /ask tutor, and proactive reminders.</p>
+        </div>
+        <div class="pillar-card">
+          <span class="pillar-num">04</span>
+          <h3>MISCONCEPTION RADAR</h3>
+          <p>Tracks why you missed a question and generates targeted remedial drills.</p>
+        </div>
+      </div>
+    </section>
+
+    <main id="workspace" class="workspace">
+      <section class="controls-bar" aria-label="Course selection and search">
+        <div class="course-picker">
+          <label for="course-select">// SELECT COURSE</label>
+          <select id="course-select" disabled>
+            <option>LOADING…</option>
+          </select>
+        </div>
+        <div class="search-box">
+          <label for="search-input">// FILTER CONCEPTS, CARDS &amp; QUIZ</label>
+          <input id="search-input" type="search" placeholder="TYPE TO FILTER MATRIX…">
+        </div>
       </section>
+
       <nav class="tabs" aria-label="Study material">
-        <button class="tab is-active" data-view="notes" type="button">Notes</button>
-        <button class="tab" data-view="cards" type="button">Flashcards</button>
-        <button class="tab" data-view="quiz" type="button">Practice quiz</button>
+        <button class="tab is-active" data-view="notes" type="button">[01] NOTES</button>
+        <button class="tab" data-view="cards" type="button">[02] FLASHCARDS</button>
+        <button class="tab" data-view="quiz" type="button">[03] PRACTICE QUIZ</button>
+        <button class="tab" data-view="mastery" type="button">[04] MASTERY RADAR</button>
       </nav>
+
       <section id="content" aria-live="polite"></section>
     </main>
+
+    <footer class="footer-band">
+      <h2 class="footer-title">START FROM <span class="accent-lime">ZERO.</span><br>MASTER THE GRID.</h2>
+      <p class="mono-meta">LECTURELOOP // AUTONOMOUS AI STUDY COMPANION</p>
+    </footer>
+
     <template id="empty-template">
       <section class="empty-state">
-        <h2>No study material yet</h2>
-        <p>Run the “LectureLoop material agent” in GitHub Actions with a lecture transcript or text-based PDF. This dashboard will update after the Pages workflow finishes.</p>
+        <h2>NO STUDY MATERIAL YET</h2>
+        <p>Upload a lecture PDF, transcript, or recording to your Telegram bot or push to <code>lectures/</code> to trigger the autonomous ingestion agent.</p>
       </section>
     </template>
     <script src="app.js"></script>

@@ -12,7 +12,7 @@ from typing import Any
 from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI, Header, HTTPException
 
-from .agent import dispatch_reminders, process_update
+from .agent import process_update, run_autonomous_tick
 from .store import read_json, write_json
 from .telegram import TelegramClient
 
@@ -33,7 +33,7 @@ def _materials_dir() -> Path:
 
 def dispatch_due_reminders() -> None:
     """Run in the webhook host so it owns state in real-time mode."""
-    dispatch_reminders(_store_path(), _required("TELEGRAM_BOT_TOKEN"))
+    run_autonomous_tick(_store_path(), _required("TELEGRAM_BOT_TOKEN"), materials_dir=_materials_dir())
 
 
 @asynccontextmanager
