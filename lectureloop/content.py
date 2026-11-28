@@ -87,6 +87,23 @@ class ExtractedSource:
     text: str | None = None
     media_path: Path | None = None
     mime_type: str | None = None
+    page_count: int = 0
+    chunks: tuple[str, ...] = ()
+
+
+def split_into_chunks(text: str, chunk_size: int = 45_000, max_chunks: int = 6) -> tuple[str, ...]:
+    """Split large textbooks/PDFs into balanced chunks so Gemini covers the full document."""
+    if len(text) <= chunk_size:
+        return (text,)
+    step = max(chunk_size, len(text) // max_chunks)
+    parts: list[str] = []
+    for i in range(0, len(text), step):
+        part = text[i : i + step].strip()
+        if part:
+            parts.append(part[:chunk_size])
+        if len(parts) >= max_chunks:
+            break
+    return tuple(parts)
 
 
 def extract_source(path: Path) -> str:
@@ -110,12 +127,16 @@ def extract_source_smart(path: Path) -> ExtractedSource:
         raise ValueError(f"source file not found: {path}")
     suffix = path.suffix.lower()
     if suffix in TEXT_EXTENSIONS:
-        return ExtractedSource(text=extract_source(path))
+        text = extract_source(path)
+        return ExtractedSource(text=text, chunks=split_into_chunks(text))
     if suffix in PDF_EXTENSIONS:
-        text = "\n".join(page.extract_text() or "" for page in PdfReader(path).pages).strip()
+        reader = PdfReader(path)
+        page_count = len(reader.pages)
+        text = "\n".join(page.extract_text() or "" for page in reader.pages).strip()
         if len(text) >= 40:
-            return ExtractedSource(text=text[:100_000])
-        return ExtractedSource(media_path=path, mime_type="application/pdf")
+            chunks = split_into_chunks(text)
+            return ExtractedSource(text=text[:100_000], page_count=page_count, chunks=chunks)
+        return ExtractedSource(media_path=path, mime_type="application/pdf", page_count=page_count)
     if suffix in MEDIA_EXTENSIONS:
         mime_type, _ = mimetypes.guess_type(str(path))
         if not mime_type:
@@ -133,7 +154,12 @@ def _gemini_client(api_key: str | None = None):
     return genai.Client(api_key=key)
 
 
-def generate_materials(source: str | ExtractedSource, course_id: str, api_key: str | None = None) -> dict[str, Any]:
+def generate_materials(
+    source: str | ExtractedSource,
+    course_id: str,
+    api_key: str | None = None,
+    progress_cb: Any = None,
+) -> dict[str, Any]:
     """Ask Gemini for schema-constrained materials from text, scanned PDFs, or audio/video lectures."""
     from google.genai import types
 
@@ -149,20 +175,69 @@ def generate_materials(source: str | ExtractedSource, course_id: str, api_key: s
     )
 
     if isinstance(source, ExtractedSource) and source.media_path is not None:
+        if progress_cb:
+            progress_cb(1, 1, "Uploading file to Gemini multimodal engine…")
         uploaded = client.files.upload(file=str(source.media_path))
-        contents: Any = [uploaded, base_instruction]
-    else:
-        text_content = source.text if isinstance(source, ExtractedSource) else source
-        contents = f"{base_instruction}\n\nLECTURE CONTENT:\n{text_content}"
+        response = client.models.generate_content(
+            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+            contents=[uploaded, base_instruction],
+            config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=MATERIAL_SCHEMA),
+        )
+        result = json.loads(response.text)
+        validate_materials(result)
+        return result
 
-    response = client.models.generate_content(
-        model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
-        contents=contents,
-        config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=MATERIAL_SCHEMA),
+    chunks = source.chunks if (isinstance(source, ExtractedSource) and source.chunks) else (
+        (source.text if isinstance(source, ExtractedSource) else source,)
     )
-    result = json.loads(response.text)
-    validate_materials(result)
-    return result
+    if len(chunks) == 1:
+        if progress_cb:
+            progress_cb(1, 1, "Analyzing lecture with Gemini AI…")
+        response = client.models.generate_content(
+            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+            contents=f"{base_instruction}\n\nLECTURE CONTENT:\n{chunks[0]}",
+            config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=MATERIAL_SCHEMA),
+        )
+        result = json.loads(response.text)
+        validate_materials(result)
+        return result
+
+    # Multi-chunk processing for large books/PDFs with live progress reporting
+    merged: dict[str, Any] = {"title": "", "category": "", "summary": "", "topics": [], "flashcards": [], "quiz": []}
+    seen_topic_ids: set[str] = set()
+    total = len(chunks)
+    for idx, chunk in enumerate(chunks, start=1):
+        if progress_cb:
+            progress_cb(idx, total, f"Processing section {idx}/{total}…")
+        response = client.models.generate_content(
+            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+            contents=f"{base_instruction}\n\nSECTION {idx} OF {total}:\n{chunk}",
+            config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=MATERIAL_SCHEMA),
+        )
+        part = json.loads(response.text)
+        if not merged["title"]:
+            merged["title"] = part.get("title", course_id)
+            merged["category"] = part.get("category", "")
+            merged["summary"] = part.get("summary", "")
+        for t in part.get("topics", []):
+            tid = f"s{idx}-{t['id']}"
+            if tid not in seen_topic_ids:
+                seen_topic_ids.add(tid)
+                t_copy = dict(t)
+                t_copy["id"] = tid
+                merged["topics"].append(t_copy)
+        for c in part.get("flashcards", []):
+            c_copy = dict(c)
+            c_copy["topic_id"] = f"s{idx}-{c['topic_id']}"
+            if c_copy["topic_id"] in seen_topic_ids:
+                merged["flashcards"].append(c_copy)
+        for q in part.get("quiz", []):
+            q_copy = dict(q)
+            q_copy["topic_id"] = f"s{idx}-{q['topic_id']}"
+            if q_copy["topic_id"] in seen_topic_ids:
+                merged["quiz"].append(q_copy)
+    validate_materials(merged)
+    return merged
 
 
 def validate_materials(materials: dict[str, Any]) -> None:

@@ -53,13 +53,26 @@ class TelegramClient:
         ]
         self._post("sendMessage", {"chat_id": chat_id, "text": text, "reply_markup": {"inline_keyboard": [buttons]}})
 
-    def send_message(self, chat_id: str | int, text: str, reply_markup: dict[str, Any] | None = None) -> None:
+    def send_message(self, chat_id: str | int, text: str, reply_markup: dict[str, Any] | None = None) -> int | None:
         parts = _message_chunks(text)
+        last_msg_id: int | None = None
         for idx, part in enumerate(parts):
             payload: dict[str, Any] = {"chat_id": chat_id, "text": part}
             if reply_markup and idx == len(parts) - 1:
                 payload["reply_markup"] = reply_markup
-            self._post("sendMessage", payload)
+            res = self._post("sendMessage", payload)
+            if isinstance(res, dict) and "message_id" in res:
+                last_msg_id = int(res["message_id"])
+        return last_msg_id
+
+    def edit_message(self, chat_id: str | int, message_id: int | None, text: str) -> None:
+        if not message_id:
+            self.send_message(chat_id, text)
+            return
+        try:
+            self._post("editMessageText", {"chat_id": chat_id, "message_id": message_id, "text": text[:4000]})
+        except Exception:
+            pass
 
     def send_flashcard(self, chat_id: str | int, course_id: str, index: int, card: dict[str, Any], total: int, answer: bool = False) -> None:
         text = f"Flashcard {index + 1}/{total}\n\nQ: {card['front']}"

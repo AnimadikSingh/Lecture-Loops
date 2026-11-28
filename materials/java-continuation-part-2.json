@@ -5,32 +5,116 @@
     {
       "id": "method-basics",
       "title": "Methods in Java",
-      "notes": "A method is a named block of code performing a task. It can accept parameters and return values. 'void' indicates no return value. Method overloading allows the same method name with different parameter lists."
+      "notes": "A method is a named block of code performing a task. It can accept parameters and return values. 'void' indicates no return value. Method overloading allows the same method name with different parameter lists.",
+      "key_takeaways": [
+        "Methods encapsulate reusable logic.",
+        "Signature = name + parameter types.",
+        "Overloading allows same name with different params.",
+        "Return type must match returned value (or void)."
+      ],
+      "example": "public static int add(int a, int b) {\n  return a + b;\n}",
+      "visual_steps": [
+        "Method Header",
+        "Parameters",
+        "Body Logic",
+        "Return Value"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "strings-scanner",
       "title": "Strings and Keyboard Input",
-      "notes": "String objects are immutable. Use methods like length(), toUpperCase(), charAt(), contains(). Compare String contents with equals(), not ==. Scanner is used for reading keyboard input (nextInt(), nextLine(), etc.). Be mindful of line breaks with nextInt() and nextLine()."
+      "notes": "String objects are immutable. Use methods like length(), toUpperCase(), charAt(), contains(). Compare String contents with equals(), not ==. Scanner is used for reading keyboard input (nextInt(), nextLine(), etc.). Be mindful of line breaks with nextInt() and nextLine().",
+      "key_takeaways": [
+        "String is immutable in Java; use StringBuilder for loops.",
+        "Compare Strings with .equals(), never ==.",
+        "Scanner(System.in) reads console input.",
+        "Close Scanner or use try-with-resources."
+      ],
+      "example": "Scanner sc = new Scanner(System.in);\nString name = sc.nextLine();",
+      "visual_steps": [
+        "Scanner Input",
+        "Token / Line",
+        "Immutable String",
+        ".equals() Check"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "inheritance-poly",
       "title": "Inheritance and Polymorphism",
-      "notes": "Inheritance allows child classes to reuse parent members using 'extends'. 'super' calls parent members/constructors. 'this' refers to the current object. 'final' prevents reassignment, overriding, or inheritance. Polymorphism allows a parent-type reference to point to a child object, executing overridden methods based on the actual object."
+      "notes": "Inheritance allows child classes to reuse parent members using 'extends'. 'super' calls parent members/constructors. 'this' refers to the current object. 'final' prevents reassignment, overriding, or inheritance. Polymorphism allows a parent-type reference to point to a child object, executing overridden methods based on the actual object.",
+      "key_takeaways": [
+        "extends creates an IS-A subclass relationship.",
+        "super() invokes the parent constructor.",
+        "@Override customizes inherited methods.",
+        "Parent reference can hold child object."
+      ],
+      "example": "Animal a = new Dog(); // polymorphic\na.speak();",
+      "visual_steps": [
+        "Superclass",
+        "extends Subclass",
+        "@Override Method",
+        "Dynamic Dispatch"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "abstract-interfaces",
       "title": "Abstract Classes and Interfaces",
-      "notes": "An abstract class cannot be instantiated directly and can have both implemented and abstract methods. An interface defines a contract for implementing classes, allowing multiple implementations. Interfaces can include default and static methods."
+      "notes": "An abstract class cannot be instantiated directly and can have both implemented and abstract methods. An interface defines a contract for implementing classes, allowing multiple implementations. Interfaces can include default and static methods.",
+      "key_takeaways": [
+        "Abstract classes can have fields and concrete methods.",
+        "Interfaces define pure contracts (implements).",
+        "A class can implement multiple interfaces.",
+        "Use interfaces for capability, abstract classes for shared base."
+      ],
+      "example": "interface Printable { void print(); }\nclass Report implements Printable {\n  public void print() { System.out.println(\"OK\"); }\n}",
+      "visual_steps": [
+        "Interface Contract",
+        "implements Class",
+        "Multiple Contracts",
+        "Polymorphic Use"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "access-modifiers",
       "title": "Access Modifiers",
-      "notes": "Java access modifiers control visibility: 'public' (broadly accessible), 'private' (only in declaring class), 'protected' (same package and through inheritance), 'package-private' (no modifier, same package only)."
+      "notes": "Java access modifiers control visibility: 'public' (broadly accessible), 'private' (only in declaring class), 'protected' (same package and through inheritance), 'package-private' (no modifier, same package only).",
+      "key_takeaways": [
+        "private: visible only inside the same class.",
+        "default (package-private): same package only.",
+        "protected: same package + subclasses.",
+        "public: accessible everywhere."
+      ],
+      "example": "public class Account {\n  private double balance;\n  public double getBalance() { return balance; }\n}",
+      "visual_steps": [
+        "private (Class)",
+        "default (Package)",
+        "protected (+Sub)",
+        "public (Global)"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "packages-static",
       "title": "Packages and Static Members",
-      "notes": "Packages group related classes and prevent naming conflicts. 'import' statements allow simple name references. The 'static' keyword marks a member that belongs to the class, not an object. Static methods cannot directly access instance fields."
+      "notes": "Packages group related classes and prevent naming conflicts. 'import' statements allow simple name references. The 'static' keyword marks a member that belongs to the class, not an object. Static methods cannot directly access instance fields.",
+      "key_takeaways": [
+        "Packages organize classes and prevent name clashes.",
+        "import brings external classes into scope.",
+        "static fields/methods belong to the class, not instances.",
+        "Math.sqrt() is a classic static utility method."
+      ],
+      "example": "package com.lectureloop.demo;\npublic class Counter { public static int count = 0; }",
+      "visual_steps": [
+        "Package Namespace",
+        "import Statement",
+        "static Shared",
+        "Class-Level Call"
+      ],
+      "difficulty": "medium"
     }
   ],
   "flashcards": [
@@ -171,5 +255,6 @@
       "answer": "A static method belongs to the class itself and exists even if no objects of the class have been created. Instance fields belong to specific objects, so without an object reference, a static method wouldn't know which instance's field to access.",
       "topic_id": "packages-static"
     }
-  ]
+  ],
+  "category": "Java"
 }

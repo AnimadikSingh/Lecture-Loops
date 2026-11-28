@@ -202,11 +202,36 @@ def _handle_uploaded_lecture(
         telegram.send_message(chat_id, f"Unsupported file '{suffix}'. Send a .pdf, .txt, .md, .mp3, .wav, .m4a, .ogg, or .mp4.")
         return True
 
-    telegram.send_message(chat_id, f"⏳ Processing '{raw_name}' with Gemini AI… I'll notify you once notes, flashcards, and quizzes are ready.")
-    saved_path = telegram.download_file(file_id, lectures_dir, raw_name)
-    stem = saved_path.stem.lower().replace("_", "-")
-    course_id = re.sub(r"[^a-z0-9-]+", "-", stem).strip("-") or "telegram-lecture"
-    materials = generate_materials(extract_source_smart(saved_path), course_id)
+    status_msg_id = telegram.send_message(
+        chat_id,
+        f"⏳ Downloading '{raw_name}'…",
+    )
+    try:
+        saved_path = telegram.download_file(file_id, lectures_dir, raw_name)
+        extracted = extract_source_smart(saved_path)
+        page_info = f" ({extracted.page_count} pages)" if extracted.page_count else ""
+        total_chunks = max(1, len(extracted.chunks))
+        telegram.edit_message(
+            chat_id,
+            status_msg_id,
+            f"📄 Extracted '{raw_name}'{page_info} into {total_chunks} section(s).\n[░░░░░░░░░░] 0% — Starting Gemini AI…",
+        )
+
+        def on_progress(done: int, total: int, label: str) -> None:
+            pct = round((done / max(1, total)) * 100)
+            bar = progress_bar(done / max(1, total), width=10)
+            telegram.edit_message(
+                chat_id,
+                status_msg_id,
+                f"⚙️ Ingesting '{raw_name}'{page_info}\n[{bar}] {pct}% — {label}",
+            )
+
+        stem = saved_path.stem.lower().replace("_", "-")
+        course_id = re.sub(r"[^a-z0-9-]+", "-", stem).strip("-") or "telegram-lecture"
+        materials = generate_materials(extracted, course_id, progress_cb=on_progress)
+    except Exception as exc:
+        telegram.edit_message(chat_id, status_msg_id, f"❌ Failed to process '{raw_name}': {exc}")
+        return True
     materials_dir.mkdir(parents=True, exist_ok=True)
     (materials_dir / f"{course_id}.json").write_text(json.dumps(materials, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     update_catalog(materials_dir, course_id, materials)

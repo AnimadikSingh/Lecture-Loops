@@ -5,27 +5,97 @@
     {
       "id": "EXCP001",
       "title": "Exception Handling in Java",
-      "notes": "Discusses how Java handles unusual conditions during execution using try, catch, finally, checked vs. unchecked exceptions, and the throw/throws keywords."
+      "notes": "Discusses how Java handles unusual conditions during execution using try, catch, finally, checked vs. unchecked exceptions, and the throw/throws keywords.",
+      "key_takeaways": [
+        "try-catch-finally handles runtime errors safely.",
+        "Checked exceptions must be declared or caught.",
+        "Unchecked exceptions extend RuntimeException.",
+        "finally always executes for cleanup."
+      ],
+      "example": "try {\n  int x = 10 / 0;\n} catch (ArithmeticException e) {\n  System.out.println(\"Cannot divide by zero\");\n}",
+      "visual_steps": [
+        "try Block",
+        "Exception Thrown",
+        "catch Handler",
+        "finally Cleanup"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "COLL001",
       "title": "Java Collections Framework",
-      "notes": "Introduces reusable data structures like List, Set, Queue, and Map, explaining their characteristics and common implementations (ArrayList, HashSet, HashMap)."
+      "notes": "Introduces reusable data structures like List, Set, Queue, and Map, explaining their characteristics and common implementations (ArrayList, HashSet, HashMap).",
+      "key_takeaways": [
+        "Unified architecture for List, Set, Queue, and Map.",
+        "ArrayList for fast random access; LinkedList for inserts.",
+        "HashMap for key-value lookup.",
+        "Collections.sort() orders Comparable elements."
+      ],
+      "example": "Map<String, Integer> scores = new HashMap<>();\nscores.put(\"DBMS\", 92);",
+      "visual_steps": [
+        "Collection Root",
+        "List / Set / Queue",
+        "Map<K, V>",
+        "Algorithms"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "GENS001",
       "title": "Generics and Type Safety",
-      "notes": "Explains how generics enable type-safe code at compile-time, reducing casting and preventing runtime errors, along with an overview of Comparable and Comparator for sorting."
+      "notes": "Explains how generics enable type-safe code at compile-time, reducing casting and preventing runtime errors, along with an overview of Comparable and Comparator for sorting.",
+      "key_takeaways": [
+        "Parameterize classes/methods with <T>.",
+        "Eliminates unsafe explicit casts.",
+        "Catches type errors at compile time.",
+        "Works with Collections: List<Integer>."
+      ],
+      "example": "public <T> void printItem(T item) {\n  System.out.println(item);\n}",
+      "visual_steps": [
+        "Type Param <T>",
+        "Compile Check",
+        "Zero Casting",
+        "Type-Safe Reuse"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "FILE001",
       "title": "Basic File I/O",
-      "notes": "Covers fundamental file operations using java.nio.file.Path and Files for reading and writing small text files, including the handling of IOException."
+      "notes": "Covers fundamental file operations using java.nio.file.Path and Files for reading and writing small text files, including the handling of IOException.",
+      "key_takeaways": [
+        "Files & Path (java.nio.file) modernize file access.",
+        "BufferedReader/Writer speed up text I/O.",
+        "Always close streams with try-with-resources.",
+        "Handle IOException cleanly."
+      ],
+      "example": "String text = Files.readString(Path.of(\"notes.txt\"));",
+      "visual_steps": [
+        "Path / File",
+        "Open Stream",
+        "Read / Write",
+        "Auto-Close"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "MULT001",
       "title": "Multithreading Concepts",
-      "notes": "Introduces threads as independent paths of execution, explains their use for concurrent tasks, and differentiates between Thread.start() and direct run() method calls."
+      "notes": "Introduces threads as independent paths of execution, explains their use for concurrent tasks, and differentiates between Thread.start() and direct run() method calls.",
+      "key_takeaways": [
+        "Threads run tasks concurrently within one process.",
+        "Implement Runnable or use ExecutorService.",
+        "synchronized prevents race conditions on shared state.",
+        "Avoid deadlocks by consistent lock ordering."
+      ],
+      "example": "Thread t = new Thread(() -> System.out.println(\"Running\"));\nt.start();",
+      "visual_steps": [
+        "Create Runnable",
+        "Thread.start()",
+        "Concurrent Run",
+        "Synchronize"
+      ],
+      "difficulty": "medium"
     }
   ],
   "flashcards": [
@@ -141,5 +211,6 @@
       "answer": "Race conditions, data corruption, or inconsistent results due to lack of proper synchronization and coordination between threads.",
       "topic_id": "MULT001"
     }
-  ]
+  ],
+  "category": "Java"
 }

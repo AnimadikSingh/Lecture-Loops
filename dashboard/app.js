@@ -69,22 +69,68 @@ function matchesQuery(...fields) {
   return fields.some(f => String(f || "").toLowerCase().includes(q));
 }
 
+function subjectSvgIcon(cat) {
+  const c = cat.toLowerCase();
+  if (c.includes("java")) {
+    return `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#c8ff00" stroke-width="2"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>`;
+  }
+  if (c.includes("dbms") || c.includes("database")) {
+    return `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#c8ff00" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>`;
+  }
+  if (c.includes("os") || c.includes("operating")) {
+    return `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#c8ff00" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>`;
+  }
+  return `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#c8ff00" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>`;
+}
+
 function renderSubjectBrowser() {
-  const categories = {};
+  const stats = {};
   state.catalog.forEach(item => {
     const cat = inferCategory(item);
-    categories[cat] = (categories[cat] || 0) + 1;
+    if (!stats[cat]) stats[cat] = { count: 0, topics: 0, cards: 0 };
+    stats[cat].count += 1;
+    stats[cat].topics += Number(item.topic_count || 0);
+    stats[cat].cards += Number(item.flashcard_count || 0);
   });
 
-  const pills = [`<button class="cat-pill ${state.activeCategory === "ALL" ? "is-active" : ""}" data-cat="ALL" type="button">ALL (${state.catalog.length})</button>`];
-  Object.keys(categories).sort().forEach(cat => {
-    pills.push(`<button class="cat-pill ${state.activeCategory === cat ? "is-active" : ""}" data-cat="${escapeHtml(cat)}" type="button">${escapeHtml(cat)} (${categories[cat]})</button>`);
+  const totalTopics = state.catalog.reduce((s, i) => s + Number(i.topic_count || 0), 0);
+  const cards = [`
+    <button class="subject-card ${state.activeCategory === "ALL" ? "is-active" : ""}" data-cat="ALL" type="button">
+      <div class="subject-card-left">
+        <div class="subject-icon">${subjectSvgIcon("all")}</div>
+        <div>
+          <div class="subject-name">ALL SUBJECTS</div>
+          <div class="subject-stats">${state.catalog.length} MODULES · ${totalTopics} TOPICS</div>
+        </div>
+      </div>
+      <span class="subject-arrow">↗</span>
+    </button>`];
+
+  Object.keys(stats).sort().forEach(cat => {
+    const st = stats[cat];
+    cards.push(`
+      <button class="subject-card ${state.activeCategory === cat ? "is-active" : ""}" data-cat="${escapeHtml(cat)}" type="button">
+        <div class="subject-card-left">
+          <div class="subject-icon">${subjectSvgIcon(cat)}</div>
+          <div>
+            <div class="subject-name">${escapeHtml(cat)}</div>
+            <div class="subject-stats">${st.count} MODULE${st.count > 1 ? "S" : ""} · ${st.topics} TOPICS · ${st.cards} CARDS</div>
+          </div>
+        </div>
+        <span class="subject-arrow">↗</span>
+      </button>`);
   });
-  categoryPillsEl.innerHTML = pills.join("");
-  categoryPillsEl.querySelectorAll(".cat-pill").forEach(btn => {
+
+  categoryPillsEl.innerHTML = cards.join("");
+  categoryPillsEl.querySelectorAll(".subject-card").forEach(btn => {
     btn.addEventListener("click", () => {
       state.activeCategory = btn.dataset.cat;
-      renderSubjectBrowser();
+      const visible = state.catalog.filter(item => state.activeCategory === "ALL" || inferCategory(item) === state.activeCategory);
+      if (visible.length && !visible.some(v => v.id === state.courseId)) {
+        selectCourse(visible[0].id);
+      } else {
+        renderSubjectBrowser();
+      }
     });
   });
 
@@ -152,10 +198,40 @@ async function selectCourse(courseId) {
   }
 }
 
-function buildConceptSvg(topic) {
-  const steps = (topic.visual_steps && topic.visual_steps.length >= 2)
-    ? topic.visual_steps.slice(0, 4)
-    : [topic.title.slice(0, 20), "Core Rule", "Real Example", "Mastery Check"];
+function deriveStepsFromTopic(topic) {
+  if (topic.visual_steps && topic.visual_steps.length >= 2) return topic.visual_steps.slice(0, 4);
+  if (topic.key_takeaways && topic.key_takeaways.length >= 2) {
+    return [topic.title, ...topic.key_takeaways.slice(0, 3)].map(s => String(s).replace(/\.$/, "").slice(0, 24));
+  }
+  const words = String(topic.notes || "").split(/[,.;:\n]+/).map(s => s.trim()).filter(s => s.length > 4);
+  const picked = [topic.title, ...words.slice(0, 3)].map(s => s.slice(0, 24));
+  while (picked.length < 3) picked.push(`Step ${picked.length + 1}`);
+  return picked.slice(0, 4);
+}
+
+function buildConceptSvg(topic, index = 0) {
+  const steps = deriveStepsFromTopic(topic);
+  const mode = index % 3;
+  if (mode === 1 && steps.length >= 3) {
+    // Hub-and-Spoke Concept Map SVG
+    const center = escapeHtml(steps[0].slice(0, 22));
+    const spokes = steps.slice(1, 4).map((s, i) => {
+      const y = 14 + i * 32;
+      return `<line x1="210" y1="54" x2="310" y2="${y + 12}" stroke="#c8ff00" stroke-width="1.8" stroke-dasharray="4 3"/>
+              <rect x="310" y="${y}" width="240" height="24" rx="3" fill="#17171d" stroke="rgba(255,255,255,0.28)" stroke-width="1.2"/>
+              <text x="430" y="${y + 16}" fill="#f4f4f6" font-family="JetBrains Mono, monospace" font-size="11" text-anchor="middle">${escapeHtml(s.slice(0, 28))}</text>`;
+    }).join("");
+    return `
+      <div class="diagram-box">
+        <span class="diagram-label">// CONCEPT MAP</span>
+        <svg class="diagram-svg" viewBox="0 0 570 108" xmlns="http://www.w3.org/2000/svg">
+          <rect x="10" y="34" width="200" height="40" rx="4" fill="#17171d" stroke="#c8ff00" stroke-width="2"/>
+          <text x="110" y="58" fill="#c8ff00" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" text-anchor="middle">${center}</text>
+          ${spokes}
+        </svg>
+      </div>`;
+  }
+
   const boxW = 165;
   const gap = 30;
   const totalW = steps.length * boxW + (steps.length - 1) * gap;
@@ -167,9 +243,8 @@ function buildConceptSvg(topic) {
     const arrow = i < steps.length - 1
       ? `<line x1="${x + boxW}" y1="32" x2="${x + boxW + gap - 4}" y2="32" stroke="#c8ff00" stroke-width="2"/><polygon points="${x + boxW + gap - 4},27 ${x + boxW + gap + 3},32 ${x + boxW + gap - 4},37" fill="#c8ff00"/>`
       : "";
-    const short = escapeHtml(String(label).slice(0, 24));
     return `<rect x="${x}" y="6" width="${boxW}" height="52" rx="4" fill="#17171d" stroke="${stroke}" stroke-width="1.5"/>
-            <text x="${x + boxW / 2}" y="36" fill="${textCol}" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${short}</text>${arrow}`;
+            <text x="${x + boxW / 2}" y="36" fill="${textCol}" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle">${escapeHtml(String(label).slice(0, 24))}</text>${arrow}`;
   }).join("");
   return `
     <div class="diagram-box">
@@ -181,7 +256,7 @@ function buildConceptSvg(topic) {
 function renderNotes() {
   const prog = getCourseProgress();
   const topics = (state.material.topics || []).filter(t => matchesQuery(t.title, t.notes, t.example, ...(t.key_takeaways || [])));
-  const cardsHtml = topics.map(topic => {
+  const cardsHtml = topics.map((topic, idx) => {
     const diff = topic.difficulty || "medium";
     const reviewed = Boolean(prog.reviewedTopics[topic.id]);
     const paragraphs = String(topic.notes || "").split(/\n+/).filter(Boolean).map(p => `<p class="topic-para">${escapeHtml(p)}</p>`).join("");
@@ -204,7 +279,7 @@ function renderNotes() {
         </div>
         <div class="topic-body">
           ${paragraphs}
-          ${buildConceptSvg(topic)}
+          ${buildConceptSvg(topic, idx)}
           ${takeaways}
           ${example}
         </div>

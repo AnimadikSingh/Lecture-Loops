@@ -5,42 +5,154 @@
     {
       "id": "java-intro",
       "title": "What Is Java?",
-      "notes": "Java is a high-level, general-purpose programming language developed at Sun Microsystems by James Gosling and released in 1995. It is maintained by Oracle and the Java community, widely used in enterprise, backend, financial, and Android development. Java is designed to be readable, structured, and manages memory automatically via garbage collection."
+      "notes": "Java is a high-level, general-purpose programming language developed at Sun Microsystems by James Gosling and released in 1995. It is maintained by Oracle and the Java community, widely used in enterprise, backend, financial, and Android development. Java is designed to be readable, structured, and manages memory automatically via garbage collection.",
+      "key_takeaways": [
+        "Platform-independent via JVM bytecode.",
+        "Strongly typed & object-oriented.",
+        "Automatic garbage collection.",
+        "Used in backend, Android, and enterprise systems."
+      ],
+      "example": "public class Hello {\n  public static void main(String[] args) {\n    System.out.println(\"Hello, LectureLoop!\");\n  }\n}",
+      "visual_steps": [
+        "Source (.java)",
+        "javac Compiler",
+        "Bytecode (.class)",
+        "JVM Execution"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "java-features",
       "title": "Key Features of Java",
-      "notes": "Java is object-oriented, platform-independent (bytecode runs on JVM), readable, structured, and has automatic memory management (garbage collection). It also features robust and secure design (type checking, exception handling) and multithreading support for concurrent tasks."
+      "notes": "Java is object-oriented, platform-independent (bytecode runs on JVM), readable, structured, and has automatic memory management (garbage collection). It also features robust and secure design (type checking, exception handling) and multithreading support for concurrent tasks.",
+      "key_takeaways": [
+        "Write Once, Run Anywhere (WORA).",
+        "Robust memory management & exception handling.",
+        "Built-in multithreading & security sandbox.",
+        "Rich standard library (java.util, java.io)."
+      ],
+      "example": "// Same .class runs on Windows, Linux, macOS\njava -version",
+      "visual_steps": [
+        "Simple & OOP",
+        "Secure Sandbox",
+        "Portable Bytecode",
+        "Multithreaded"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "java-workflow",
       "title": "How Java Works: JDK, JRE, JVM, and Bytecode",
-      "notes": "JDK (Java Development Kit) provides tools for development, including the compiler. JRE (Java Runtime Environment) contains components to run Java applications. JVM (Java Virtual Machine) is the engine that executes Java bytecode, which is the intermediate instruction produced by the Java compiler (javac). This allows compiled Java programs to run on different operating systems with a compatible JVM."
+      "notes": "JDK (Java Development Kit) provides tools for development, including the compiler. JRE (Java Runtime Environment) contains components to run Java applications. JVM (Java Virtual Machine) is the engine that executes Java bytecode, which is the intermediate instruction produced by the Java compiler (javac). This allows compiled Java programs to run on different operating systems with a compatible JVM.",
+      "key_takeaways": [
+        "JDK = JRE + compiler (javac) & dev tools.",
+        "JRE = JVM + core class libraries.",
+        "JVM executes platform-neutral bytecode.",
+        "JIT compiler optimizes hot paths at runtime."
+      ],
+      "example": "javac Main.java   // produces Main.class\njava Main         // JVM runs Main.class",
+      "visual_steps": [
+        "JDK (Dev Tools)",
+        "javac -> Bytecode",
+        "JRE (Libraries)",
+        "JVM (Runtime)"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "java-fundamentals",
       "title": "Java Fundamentals: Variables, Operators, Control Flow",
-      "notes": "Java is statically typed, using variables to store values (e.g., int, double, boolean, String). Operators perform calculations (+, -, *, /) and comparisons (==, !=, <, >). Decision-making statements like if/else and switch control program flow, while loops (for, while, do-while) repeat blocks of code."
+      "notes": "Java is statically typed, using variables to store values (e.g., int, double, boolean, String). Operators perform calculations (+, -, *, /) and comparisons (==, !=, <, >). Decision-making statements like if/else and switch control program flow, while loops (for, while, do-while) repeat blocks of code.",
+      "key_takeaways": [
+        "Primitive types: int, double, boolean, char.",
+        "Reference types store object addresses.",
+        "Control flow: if/else, switch, for, while.",
+        "Type safety catches mismatches at compile time."
+      ],
+      "example": "int score = 88;\nif (score >= 85) {\n  System.out.println(\"Mastered!\");\n}",
+      "visual_steps": [
+        "Declare Type",
+        "Assign Value",
+        "Evaluate Condition",
+        "Branch / Loop"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "java-oop",
       "title": "Object-Oriented Programming (OOP) in Java",
-      "notes": "OOP organizes programs around classes and objects. A class defines structure/behavior, and an object is an instance of a class. Key principles are Encapsulation (bundling data and methods, controlling access), Abstraction (showing essentials, hiding details), Inheritance (reusing/specializing behavior), and Polymorphism (common type representing different implementations). Methods perform tasks, and constructors initialize new objects."
+      "notes": "OOP organizes programs around classes and objects. A class defines structure/behavior, and an object is an instance of a class. Key principles are Encapsulation (bundling data and methods, controlling access), Abstraction (showing essentials, hiding details), Inheritance (reusing/specializing behavior), and Polymorphism (common type representing different implementations). Methods perform tasks, and constructors initialize new objects.",
+      "key_takeaways": [
+        "Encapsulation hides state behind getters/setters.",
+        "Inheritance reuses behavior via extends.",
+        "Polymorphism enables dynamic method dispatch.",
+        "Abstraction defines contracts via interfaces."
+      ],
+      "example": "class Animal { void speak() {} }\nclass Dog extends Animal {\n  void speak() { System.out.println(\"Woof\"); }\n}",
+      "visual_steps": [
+        "Encapsulation",
+        "Inheritance",
+        "Polymorphism",
+        "Abstraction"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "java-exceptions",
       "title": "Exception Handling in Java",
-      "notes": "Exceptions are events that interrupt normal program flow. Java's try/catch blocks handle these errors, allowing programs to respond gracefully. The finally block is often used for cleanup regardless of whether an exception occurred. Checked exceptions must be handled or declared, while unchecked exceptions are typically programming errors."
+      "notes": "Exceptions are events that interrupt normal program flow. Java's try/catch blocks handle these errors, allowing programs to respond gracefully. The finally block is often used for cleanup regardless of whether an exception occurred. Checked exceptions must be handled or declared, while unchecked exceptions are typically programming errors.",
+      "key_takeaways": [
+        "try-catch-finally handles runtime errors safely.",
+        "Checked exceptions must be declared or caught.",
+        "Unchecked exceptions extend RuntimeException.",
+        "finally always executes for cleanup."
+      ],
+      "example": "try {\n  int x = 10 / 0;\n} catch (ArithmeticException e) {\n  System.out.println(\"Cannot divide by zero\");\n}",
+      "visual_steps": [
+        "try Block",
+        "Exception Thrown",
+        "catch Handler",
+        "finally Cleanup"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "java-collections",
       "title": "Arrays and the Collections Framework",
-      "notes": "Arrays store a fixed number of elements of one type. The Collections Framework provides flexible data structures for objects, including List (e.g., ArrayList for ordered, duplicate-permitting lists), Set (for unique elements), and Map (for key-value pairs)."
+      "notes": "Arrays store a fixed number of elements of one type. The Collections Framework provides flexible data structures for objects, including List (e.g., ArrayList for ordered, duplicate-permitting lists), Set (for unique elements), and Map (for key-value pairs).",
+      "key_takeaways": [
+        "Arrays have fixed length; ArrayList grows dynamically.",
+        "HashMap stores key-value pairs in O(1) avg.",
+        "HashSet enforces unique elements.",
+        "Generics (<T>) guarantee compile-time type safety."
+      ],
+      "example": "List<String> topics = new ArrayList<>();\ntopics.add(\"1NF\");\ntopics.add(\"2NF\");",
+      "visual_steps": [
+        "Fixed Array",
+        "List (Ordered)",
+        "Set (Unique)",
+        "Map (Key->Val)"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "java-practices",
       "title": "Good Programming Practices",
-      "notes": "Best practices include choosing meaningful names, consistent indentation, using comments to explain decisions, validating input, handling exceptions thoughtfully, preferring simple solutions, testing thoroughly (normal, boundary, invalid cases), and using version control like Git."
+      "notes": "Best practices include choosing meaningful names, consistent indentation, using comments to explain decisions, validating input, handling exceptions thoughtfully, preferring simple solutions, testing thoroughly (normal, boundary, invalid cases), and using version control like Git.",
+      "key_takeaways": [
+        "Use meaningful camelCase names & small methods.",
+        "Prefer interfaces over concrete implementations.",
+        "Handle resources with try-with-resources.",
+        "Write unit tests for edge cases."
+      ],
+      "example": "try (var sc = new Scanner(System.in)) {\n  System.out.println(sc.nextLine());\n}",
+      "visual_steps": [
+        "Clean Naming",
+        "Single Purpose",
+        "Safe Resources",
+        "Unit Tested"
+      ],
+      "difficulty": "medium"
     }
   ],
   "flashcards": [
@@ -201,5 +313,6 @@
       "answer": "Use comments to explain why a decision was made, not merely to repeat what the code does.",
       "topic_id": "java-practices"
     }
-  ]
+  ],
+  "category": "Java"
 }

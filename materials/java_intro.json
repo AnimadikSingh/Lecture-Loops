@@ -5,32 +5,96 @@
     {
       "id": "T1",
       "title": "Introduction to Java",
-      "notes": "Java is a high-level, general-purpose programming language developed at Sun Microsystems by James Gosling in 1995. It is now maintained by Oracle. Widely used in enterprise, backend, financial, Android, and educational applications. Its syntax is similar to C/C++, but features automatic memory management."
+      "notes": "Java is a high-level, general-purpose programming language developed at Sun Microsystems by James Gosling in 1995. It is now maintained by Oracle. Widely used in enterprise, backend, financial, Android, and educational applications. Its syntax is similar to C/C++, but features automatic memory management.",
+      "key_takeaways": [
+        "Java is a high-level, general-purpose programming language developed at Sun Microsystems by James Gosling in 1"
+      ],
+      "visual_steps": [
+        "Introduction to Java",
+        "Core Concept",
+        "Code Pattern",
+        "Practice"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "T2",
       "title": "Key Java Features & Components",
-      "notes": "Key features include being object-oriented, platform-independent (bytecode runs on JVM), readable, with automatic memory management (garbage collector), robust design, and multithreading support. Core components: JDK (Development Kit), JRE (Runtime Environment), JVM (Virtual Machine), and Bytecode (intermediate instructions)."
+      "notes": "Key features include being object-oriented, platform-independent (bytecode runs on JVM), readable, with automatic memory management (garbage collector), robust design, and multithreading support. Core components: JDK (Development Kit), JRE (Runtime Environment), JVM (Virtual Machine), and Bytecode (intermediate instructions).",
+      "key_takeaways": [
+        "Key features include being object-oriented, platform-independent (bytecode runs on JVM), readable, with automa"
+      ],
+      "visual_steps": [
+        "Key Java Features & Co",
+        "Core Concept",
+        "Code Pattern",
+        "Practice"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "T6",
       "title": "First Java Program & Execution",
-      "notes": "A basic Java program declares a public class (matching the .java filename) and includes a 'main' method (public static void main(String[] args)) as its entry point. System.out.println() prints output. Programs are compiled using 'javac filename.java' and executed using 'java ClassName'."
+      "notes": "A basic Java program declares a public class (matching the .java filename) and includes a 'main' method (public static void main(String[] args)) as its entry point. System.out.println() prints output. Programs are compiled using 'javac filename.java' and executed using 'java ClassName'.",
+      "key_takeaways": [
+        "A basic Java program declares a public class (matching the .java filename) and includes a 'main' method (publi"
+      ],
+      "visual_steps": [
+        "First Java Program & E",
+        "Core Concept",
+        "Code Pattern",
+        "Practice"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "T3",
       "title": "Java Basics: Variables, Operators & Control Flow",
-      "notes": "Java is statically typed, requiring variable type declaration. Primitive types: int, double, char, boolean. String is a class. Operators include arithmetic (+, -, *, /, %), relational (==, !=, <, >), and logical (&&, ||, !). Control flow uses if/else for conditions, switch for multiple cases, and for/while/do-while for loops."
+      "notes": "Java is statically typed, requiring variable type declaration. Primitive types: int, double, char, boolean. String is a class. Operators include arithmetic (+, -, *, /, %), relational (==, !=, <, >), and logical (&&, ||, !). Control flow uses if/else for conditions, switch for multiple cases, and for/while/do-while for loops.",
+      "key_takeaways": [
+        "Java is statically typed, requiring variable type declaration. Primitive types: int, double, char, boolean. St"
+      ],
+      "visual_steps": [
+        "Java Basics: Variables",
+        "Core Concept",
+        "Code Pattern",
+        "Practice"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "T4",
       "title": "Object-Oriented Programming (OOP) in Java",
-      "notes": "OOP organizes programs around classes (blueprints) and objects (instances). Principles: Encapsulation (bundling data and methods), Abstraction (hiding complexity), Inheritance (reusing code with 'extends'), and Polymorphism (runtime behavior selection). Methods perform tasks; constructors initialize objects."
+      "notes": "OOP organizes programs around classes (blueprints) and objects (instances). Principles: Encapsulation (bundling data and methods), Abstraction (hiding complexity), Inheritance (reusing code with 'extends'), and Polymorphism (runtime behavior selection). Methods perform tasks; constructors initialize objects.",
+      "key_takeaways": [
+        "Encapsulation hides state behind getters/setters.",
+        "Inheritance reuses behavior via extends.",
+        "Polymorphism enables dynamic method dispatch.",
+        "Abstraction defines contracts via interfaces."
+      ],
+      "example": "class Animal { void speak() {} }\nclass Dog extends Animal {\n  void speak() { System.out.println(\"Woof\"); }\n}",
+      "visual_steps": [
+        "Encapsulation",
+        "Inheritance",
+        "Polymorphism",
+        "Abstraction"
+      ],
+      "difficulty": "medium"
     },
     {
       "id": "T5",
       "title": "Advanced Java Concepts & Best Practices",
-      "notes": "Exception handling uses try/catch/finally to manage runtime errors. Arrays store fixed-size elements. The Collections Framework provides flexible data structures like List (e.g., ArrayList for ordered, duplicate-permitting groups), Set (for unique elements), and Map (for key-value pairs). Good practices include meaningful names, consistent indentation, comments, input validation, and testing."
+      "notes": "Exception handling uses try/catch/finally to manage runtime errors. Arrays store fixed-size elements. The Collections Framework provides flexible data structures like List (e.g., ArrayList for ordered, duplicate-permitting groups), Set (for unique elements), and Map (for key-value pairs). Good practices include meaningful names, consistent indentation, comments, input validation, and testing.",
+      "key_takeaways": [
+        "Exception handling uses try/catch/finally to manage runtime errors. Arrays store fixed-size elements. The Coll"
+      ],
+      "visual_steps": [
+        "Advanced Java Concepts",
+        "Core Concept",
+        "Code Pattern",
+        "Practice"
+      ],
+      "difficulty": "medium"
     }
   ],
   "flashcards": [
@@ -211,5 +275,6 @@
       "answer": "Choose meaningful names, indent code consistently, use comments to explain 'why', validate input, prefer clear solutions, test thoroughly, use version control. (Any two of these)",
       "topic_id": "T5"
     }
-  ]
+  ],
+  "category": "Java"
 }

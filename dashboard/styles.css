@@ -132,22 +132,28 @@ body {
 input[type="search"], textarea { background: var(--surface); border: 1px solid var(--border); color: var(--ink); font: inherit; padding: 0.68rem 0.9rem; width: 100%; outline: none; }
 input[type="search"]:focus, textarea:focus { border-color: var(--lime); }
 
-.category-pills { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
-.cat-pill {
+.category-pills { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.85rem; margin-bottom: 1.25rem; }
+.subject-card {
   cursor: pointer;
   background: var(--surface);
   border: 1px solid var(--border);
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  padding: 0.55rem 0.95rem;
-  text-transform: uppercase;
-  transition: all 0.15s;
+  padding: 1.25rem 1.35rem;
+  color: var(--ink);
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
 }
-.cat-pill:hover { border-color: var(--lime); color: var(--ink); }
-.cat-pill.is-active { background: var(--lime); color: #08080a; border-color: var(--lime); }
+.subject-card:hover { border-color: var(--lime); background: var(--surface-2); transform: translateY(-2px); }
+.subject-card.is-active { border-color: var(--lime); border-top: 4px solid var(--lime); background: var(--surface-2); }
+.subject-card-left { display: flex; align-items: center; gap: 1rem; }
+.subject-icon { width: 48px; height: 48px; display: grid; place-items: center; background: var(--lime-dim); border: 1px solid rgba(200, 255, 0, 0.35); flex-shrink: 0; }
+.subject-name { font-family: var(--font-display); font-size: 1.65rem; letter-spacing: 0.03em; line-height: 1; text-transform: uppercase; }
+.subject-stats { font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); margin-top: 0.35rem; text-transform: uppercase; }
+.subject-arrow { width: 32px; height: 32px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--border); font-weight: 900; color: var(--lime); flex-shrink: 0; }
+.subject-card.is-active .subject-arrow { background: var(--lime); color: #08080a; border-color: var(--lime); }
 
 .module-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.75rem; }
 .module-card {
