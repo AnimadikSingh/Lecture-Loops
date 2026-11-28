@@ -1,0 +1,94 @@
+{
+  "title": "Database Management System Architecture and Fundamentals",
+  "category": "DBMS",
+  "summary": "Unit I of DBMS covering data vs information, DBMS characteristics and advantages, database users (DBA, designers, end users), data models (Hierarchical, Network, Relational, Object-Oriented), 3-schema architecture, physical and logical data independence, and SQL command categories (DDL, DQL, DML, DCL, TCL).",
+  "topics": [
+    {
+      "id": "dbms-intro-characteristics",
+      "title": "Data, Information & DBMS Characteristics",
+      "difficulty": "low",
+      "notes": "Data consists of raw facts, concepts, or instructions represented using characters, digits, and symbols. Information is processed, organized data that carries meaningful value for decision-making.\n\nA Database Management System (DBMS) is software (such as MySQL, PostgreSQL, Oracle, or MongoDB) designed to store, retrieve, define, and manage inter-related data. Key characteristics include a self-describing system catalog (metadata), program-data abstraction, multiple user views, ACID transaction properties, and multi-user concurrency control (OLTP).",
+      "key_takeaways": [
+        "Data = raw facts; Information = organized, meaningful data.",
+        "DBMS controls redundancy, enforces integrity, and provides backup/recovery.",
+        "System catalog stores metadata describing the database structure.",
+        "ACID properties keep data consistent even during failures."
+      ],
+      "example": "Raw Data: 101, 'Ani', 92\nInformation: Student Ani (Roll 101) scored 92% in DBMS.",
+      "visual_steps": ["Raw Data", "DBMS Engine", "Metadata + ACID", "Actionable Info"]
+    },
+    {
+      "id": "dbms-users-roles",
+      "title": "People Associated with Database Systems",
+      "difficulty": "low",
+      "notes": "Several specialized roles interact with a database system. The Database Administrator (DBA) oversees the entire environment, authorizing access, monitoring performance, and managing hardware/software resources. Database Designers identify what data to store and design schemas that satisfy user requirements.\n\nEnd users include Casual end users (managers running ad-hoc queries), Naive/Parametric end users (like bank tellers running canned transactions), Sophisticated end users (engineers/analysts), and Stand-alone users. System Analysts and Software Engineers design and implement those canned transactions.",
+      "key_takeaways": [
+        "DBA manages security, access authorization, and system resources.",
+        "Database Designers gather requirements and model tables/schemas.",
+        "Naive/Parametric users run pre-tested canned transactions.",
+        "System Analysts & Programmers build application interfaces."
+      ],
+      "example": "Bank Teller = Parametric End User (runs deposit/withdraw canned transactions)\nDBA = Grants permissions and configures backups.",
+      "visual_steps": ["DBA (Security)", "Designer (Schema)", "Analyst / Dev", "End Users"]
+    },
+    {
+      "id": "data-models-types",
+      "title": "Data Models: Conceptual, Representational & Physical",
+      "difficulty": "medium",
+      "notes": "A Data Model summarizes the logical design and structure of a database, defining how data is stored, accessed, and updated. Conceptual models (like the ER model) capture high-level business entities and relationships independently of hardware.\n\nRepresentational models (like the Relational Model by E.F. Codd, 1970) organize data into two-dimensional tables (relations) of rows and columns. Physical models describe exact disk storage, file formats, indexes, and SQL implementation. Older models include Hierarchical (tree with single parent) and Network (graph allowing multiple parents).",
+      "key_takeaways": [
+        "Conceptual (ER): high-level entities & relationships for business requirements.",
+        "Relational (RDBMS): tables (rows & columns), most widely used today.",
+        "Hierarchical: upside-down tree (1 parent per child); Network: graph (multiple parents).",
+        "Physical Model: actual SQL tables, data types, indexes, and disk storage."
+      ],
+      "example": "Relational Table: Students(RollNo, Name, Age, GPA)\nHierarchical: College -> Department -> Course -> Theory/Lab",
+      "visual_steps": ["Conceptual (ER)", "Relational (Tables)", "Physical (Disk/SQL)", "Running RDBMS"]
+    },
+    {
+      "id": "schemas-architecture-independence",
+      "title": "3-Schema Architecture & Data Independence",
+      "difficulty": "high",
+      "notes": "DBMS uses a three-level schema architecture to separate user applications from physical storage: the External/View level (user-specific views), the Conceptual/Logical level (whole database structure and constraints), and the Internal/Physical level (files, blocks, and indexes).\n\nClient-server architectures split work across 1-Tier (local), 2-Tier (Client + DB Server via ODBC/JDBC), and 3-Tier (Client + Application Server + DB Server for web security). Data Independence allows changing a schema at one level without breaking higher levels: Physical Data Independence (changing storage/indexes without altering conceptual schema) is easier than Logical Data Independence (changing tables without breaking views/APIs).",
+      "key_takeaways": [
+        "3 Levels: External (Views) <-> Conceptual (Logical) <-> Internal (Physical).",
+        "3-Tier Web Architecture adds an App Server between Client and DB for security.",
+        "Physical Data Independence: change disk/indexes without changing tables.",
+        "Logical Data Independence: change conceptual schema without breaking user views."
+      ],
+      "example": "Moving DB from C: drive to D: drive or adding an index = Physical Data Independence (app code unchanged).",
+      "visual_steps": ["External Views", "Conceptual Schema", "Internal Schema", "Stored Database"]
+    },
+    {
+      "id": "sql-languages-classification",
+      "title": "Database Languages (DDL, DQL, DML, DCL, TCL)",
+      "difficulty": "medium",
+      "notes": "SQL commands are grouped into five categories. DDL (Data Definition Language: CREATE, DROP, ALTER, TRUNCATE, RENAME) defines and modifies database structures. DQL (Data Query Language: SELECT) retrieves data. DML (Data Manipulation Language: INSERT, UPDATE, DELETE) modifies table rows.\n\nDCL (Data Control Language: GRANT, REVOKE) manages user access permissions. TCL (Transaction Control Language: BEGIN, COMMIT, ROLLBACK, SAVEPOINT) ensures transactions either complete fully or roll back cleanly on error.",
+      "key_takeaways": [
+        "DDL: CREATE, ALTER, DROP, TRUNCATE (structure).",
+        "DQL: SELECT (querying data); DML: INSERT, UPDATE, DELETE (rows).",
+        "DCL: GRANT, REVOKE (permissions).",
+        "TCL: COMMIT, ROLLBACK, SAVEPOINT (transaction safety)."
+      ],
+      "example": "BEGIN;\nUPDATE Accounts SET balance = balance - 500 WHERE id = 1;\nCOMMIT;",
+      "visual_steps": ["DDL (Structure)", "DML / DQL (Data)", "DCL (Permissions)", "TCL (Transactions)"]
+    }
+  ],
+  "flashcards": [
+    {"front": "What is the difference between Data and Information?", "back": "Data is raw facts/symbols; Information is processed, organized data with meaningful value.", "topic_id": "dbms-intro-characteristics"},
+    {"front": "What is metadata in a DBMS?", "back": "The description of database structure and constraints stored in the system catalog.", "topic_id": "dbms-intro-characteristics"},
+    {"front": "Who is responsible for authorizing database access and managing resources?", "back": "The Database Administrator (DBA).", "topic_id": "dbms-users-roles"},
+    {"front": "What are canned transactions?", "back": "Pre-programmed, tested standard queries/updates used repeatedly by naive/parametric end users (e.g., bank tellers).", "topic_id": "dbms-users-roles"},
+    {"front": "How does the Network Model differ from the Hierarchical Model?", "back": "In the Network Model (graph), a child record can have more than one parent; in Hierarchical (tree), only one parent.", "topic_id": "data-models-types"},
+    {"front": "What are the three levels of the 3-Schema Architecture?", "back": "External (View) level, Conceptual (Logical) level, and Internal (Physical) level.", "topic_id": "schemas-architecture-independence"},
+    {"front": "Why is 3-Tier architecture preferred for web applications?", "back": "Clients cannot directly access the database server; the middle Application Server enforces business logic and security.", "topic_id": "schemas-architecture-independence"},
+    {"front": "What is Physical Data Independence?", "back": "The ability to change physical storage structures or indexes without changing the conceptual schema.", "topic_id": "schemas-architecture-independence"},
+    {"front": "Which SQL category includes CREATE, ALTER, and DROP?", "back": "DDL (Data Definition Language).", "topic_id": "sql-languages-classification"},
+    {"front": "Which SQL commands belong to TCL?", "back": "BEGIN, COMMIT, ROLLBACK, and SAVEPOINT.", "topic_id": "sql-languages-classification"}
+  ],
+  "quiz": [
+    {"question": "What is the role of the middle layer in a 3-Tier DBMS architecture?", "answer": "The Application/Web Server holds business logic and acts as a secure conduit so clients cannot directly access the database server.", "topic_id": "schemas-architecture-independence", "difficulty": "medium", "hint": "Think about web security and business logic."},
+    {"question": "Compare Physical Data Independence and Logical Data Independence.", "answer": "Physical independence hides storage/index changes from the conceptual schema; Logical independence hides conceptual table changes from external views/APIs.", "topic_id": "schemas-architecture-independence", "difficulty": "hard", "hint": "Which layers are separated in each?"},
+    {"question": "Distinguish between DDL, DML, and TCL with one command example each.", "answer": "DDL defines structure (CREATE), DML manipulates rows (INSERT/UPDATE), and TCL controls transactions (COMMIT/ROLLBACK).", "topic_id": "sql-languages-classification", "difficulty": "easy", "hint": "Structure vs Data vs Transactions."}
+  ]
+}

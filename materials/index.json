@@ -1,6 +1,15 @@
 {
   "courses": [
     {
+      "id": "dbms-architecture-unit-1",
+      "title": "Database Management System Architecture and Fundamentals",
+      "category": "DBMS",
+      "file": "dbms-architecture-unit-1.json",
+      "topic_count": 5,
+      "flashcard_count": 10,
+      "quiz_count": 3
+    },
+    {
       "id": "dbms-unit-1",
       "title": "Database Normalization Fundamentals",
       "category": "DBMS",
@@ -44,6 +53,15 @@
       "topic_count": 5,
       "flashcard_count": 12,
       "quiz_count": 10
+    },
+    {
+      "id": "python-introduction-10-pages",
+      "title": "Comprehensive Introduction to Python Programming",
+      "category": "Python",
+      "file": "python-introduction-10-pages.json",
+      "topic_count": 5,
+      "flashcard_count": 10,
+      "quiz_count": 4
     }
   ]
 }

@@ -1,0 +1,95 @@
+{
+  "title": "Comprehensive Introduction to Python Programming",
+  "category": "Python",
+  "summary": "A complete 10-page introduction to Python covering the interpreter and PVM, dynamic typing, operators, control flow, built-in data structures (lists, tuples, sets, dicts), functions, OOP, exception handling, file I/O, and PEP 8 best practices.",
+  "topics": [
+    {
+      "id": "python-basics-pvm",
+      "title": "Python Overview, PVM & Virtual Environments",
+      "difficulty": "low",
+      "notes": "Python is a high-level, interpreted, general-purpose programming language created by Guido van Rossum in 1991. Its design philosophy emphasizes code readability using clean indentation rather than curly braces, and it supports procedural, object-oriented, and functional programming.\n\nWhen you run a .py file, CPython compiles the source code into platform-neutral bytecode (.pyc) and executes it inside the Python Virtual Machine (PVM). Developers use virtual environments (python -m venv .venv) and pip to isolate project dependencies cleanly.",
+      "key_takeaways": [
+        "Readable syntax using indentation instead of braces.",
+        "Source (.py) compiles to bytecode (.pyc) executed by the PVM.",
+        "Interactive REPL lets you test expressions line by line.",
+        "Use python -m venv .venv and pip for isolated dependencies."
+      ],
+      "example": "python -m venv .venv\npip install -r requirements.txt\npython app.py",
+      "visual_steps": ["Source (.py)", "Bytecode (.pyc)", "Python VM (PVM)", "Program Output"]
+    },
+    {
+      "id": "types-operators-strings",
+      "title": "Variables, Dynamic Typing, Operators & Strings",
+      "difficulty": "low",
+      "notes": "Variables in Python are references bound to objects in memory, so no explicit type declaration is needed. Core primitive types include int (arbitrary precision integers), float, bool (True/False), str (immutable Unicode text), and None.\n\nPython provides standard arithmetic operators including true division (/), floor division (//), modulo (%), and exponentiation (**). Strings support slicing (s[0:4]), .strip(), .split(), .join(), and fast f-strings for formatting.",
+      "key_takeaways": [
+        "Dynamic typing binds variable names to objects at runtime.",
+        "Use type(x) or isinstance(x, int) to inspect types; check None with 'is None'.",
+        "Strings are immutable sequences with slicing and f-strings.",
+        "Distinguish / (float division) from // (integer floor division)."
+      ],
+      "example": "name = \"Ani\"\nscore = 92\nprint(f\"{name} scored {score}% (passed: {score >= 60})\")",
+      "visual_steps": ["Variable Name", "Object Reference", "Type Check", "f-string Output"]
+    },
+    {
+      "id": "control-flow-structures",
+      "title": "Control Flow & Built-in Data Structures",
+      "difficulty": "medium",
+      "notes": "Conditional branching uses if, elif, and else based on truthy or falsy values (False, None, 0, '', [], {}, set() are falsy). Iteration uses for loops over any iterable and while loops with break and continue.\n\nPython's four core built-in data structures are Lists (ordered, mutable), Tuples (ordered, immutable), Sets (unique hashable items with O(1) lookup), and Dictionaries (key-value hash maps with O(1) lookup). List comprehensions provide concise sequence transformations.",
+      "key_takeaways": [
+        "Lists [] are mutable; Tuples () are immutable.",
+        "Sets {} enforce uniqueness; Dicts {} map keys to values in O(1) avg.",
+        "List comprehensions: [x * 2 for x in nums if x > 0].",
+        "Choosing the right structure improves clarity and time complexity."
+      ],
+      "example": "scores = {\"DBMS\": 88, \"Python\": 95}\npassed = [k for k, v in scores.items() if v >= 85]",
+      "visual_steps": ["List (Ordered)", "Tuple (Fixed)", "Set (Unique)", "Dict (Key -> Value)"]
+    },
+    {
+      "id": "functions-oop",
+      "title": "Functions, Scope (LEGB) & Object-Oriented Programming",
+      "difficulty": "medium",
+      "notes": "Functions are defined with def and support default arguments, keyword arguments, *args, **kwargs, and anonymous lambda expressions. Variable lookup follows the LEGB rule: Local, Enclosing, Global, and Built-in scopes.\n\nIn OOP, classes act as blueprints using __init__ to initialize attributes and self to refer to the current instance. Inheritance (class Dog(Animal):) reuses parent methods via super(), while duck typing enables clean polymorphism.",
+      "key_takeaways": [
+        "LEGB scope order: Local -> Enclosing -> Global -> Built-in.",
+        "*args captures extra positional args; **kwargs captures keyword args.",
+        "__init__ initializes object state; self references the instance.",
+        "Inheritance and super() promote code reuse."
+      ],
+      "example": "class Student:\n    def __init__(self, name):\n        self.name = name\n    def greet(self):\n        return f\"Hi, {self.name}!\"",
+      "visual_steps": ["class Blueprint", "__init__(self)", "Instance Object", "Method Dispatch"]
+    },
+    {
+      "id": "exceptions-io-pep8",
+      "title": "Exception Handling, File I/O & PEP 8 Practices",
+      "difficulty": "medium",
+      "notes": "Runtime errors raise exceptions such as ValueError, TypeError, KeyError, and FileNotFoundError. Wrapping risky code in try / except / else / finally blocks lets programs recover gracefully without crashing.\n\nFile operations should always use context managers (with open(...) as f:) or pathlib.Path so files close automatically. Following PEP 8 conventions (4-space indentation, snake_case functions, PascalCase classes) and testing with pytest keeps codebases maintainable.",
+      "key_takeaways": [
+        "Use try/except/finally to catch and recover from runtime errors.",
+        "Use 'with open(...) as f:' so file handles always close safely.",
+        "pathlib.Path offers modern, cross-platform file path handling.",
+        "Follow PEP 8 style and write automated tests with pytest."
+      ],
+      "example": "from pathlib import Path\ntry:\n    text = Path(\"notes.txt\").read_text(encoding=\"utf-8\")\nexcept FileNotFoundError:\n    text = \"\"",
+      "visual_steps": ["try Block", "Catch Exception", "with Context Mgr", "PEP 8 + pytest"]
+    }
+  ],
+  "flashcards": [
+    {"front": "What does CPython compile .py source code into?", "back": "Bytecode (.pyc), which is executed by the Python Virtual Machine (PVM).", "topic_id": "python-basics-pvm"},
+    {"front": "How do you create an isolated Python environment?", "back": "Run: python -m venv .venv", "topic_id": "python-basics-pvm"},
+    {"front": "How should you check if a variable x is None?", "back": "Use 'x is None' (identity check), not ==.", "topic_id": "types-operators-strings"},
+    {"front": "What is the difference between / and // in Python?", "back": "/ performs true float division; // performs integer floor division.", "topic_id": "types-operators-strings"},
+    {"front": "What is the main difference between a List and a Tuple?", "back": "Lists are mutable (can be modified); Tuples are immutable.", "topic_id": "control-flow-structures"},
+    {"front": "What is the average lookup time for a Set or Dictionary?", "back": "O(1) average time using hashing.", "topic_id": "control-flow-structures"},
+    {"front": "What does the LEGB rule stand for?", "back": "Local, Enclosing, Global, Built-in variable lookup scopes.", "topic_id": "functions-oop"},
+    {"front": "What is the purpose of __init__ in a Python class?", "back": "It initializes the attributes of a newly created object instance.", "topic_id": "functions-oop"},
+    {"front": "Why use 'with open(...) as f:' for File I/O?", "back": "It guarantees the file is automatically closed even if an exception occurs.", "topic_id": "exceptions-io-pep8"},
+    {"front": "What is PEP 8?", "back": "Python's official style guide (4-space indentation, snake_case functions, PascalCase classes).", "topic_id": "exceptions-io-pep8"}
+  ],
+  "quiz": [
+    {"question": "Explain what the Python Virtual Machine (PVM) does when you run a script.", "answer": "CPython compiles the .py source into bytecode (.pyc) and the PVM executes that bytecode.", "topic_id": "python-basics-pvm", "difficulty": "easy", "hint": "Think about .py -> .pyc -> execution."},
+    {"question": "Why are tuples preferred over lists for fixed records or dictionary keys?", "answer": "Tuples are immutable, so their contents cannot change and they can be hashed as dictionary keys.", "topic_id": "control-flow-structures", "difficulty": "medium", "hint": "Think about mutability and hashing."},
+    {"question": "In what order does Python resolve variable names under the LEGB rule?", "answer": "Local, Enclosing, Global, then Built-in.", "topic_id": "functions-oop", "difficulty": "medium", "hint": "Start from inside the function outward."},
+    {"question": "What happens if an exception is raised inside a 'with open(...) as f:' block?", "answer": "The context manager automatically closes the file before the exception propagates.", "topic_id": "exceptions-io-pep8", "difficulty": "medium", "hint": "Context managers handle cleanup automatically."}
+  ]
+}
