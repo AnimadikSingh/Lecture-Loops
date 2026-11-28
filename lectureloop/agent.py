@@ -261,11 +261,18 @@ def _handle_uploaded_lecture(
                 }
     telegram.send_message(
         chat_id,
-        f"✅ Ingested '{materials['title']}' (`{course_id}`)!\n"
+        f"✅ Ingested '{materials['title']}'!\n"
         f"• {len(materials['topics'])} topics\n"
         f"• {len(materials['flashcards'])} flashcards\n"
         f"• {len(materials['quiz'])} quiz questions\n\n"
-        f"Try /notes {course_id}, /flashcards {course_id}, or /quiz {course_id}.",
+        "Tap below to start studying right now:",
+        reply_markup={
+            "inline_keyboard": [[
+                {"text": "📖 Read Notes", "callback_data": f"nav|notes|{course_id}"},
+                {"text": "🃏 Flashcards", "callback_data": f"nav|cards|{course_id}"},
+                {"text": "⚡ Start Quiz", "callback_data": f"nav|quiz|{course_id}"},
+            ]]
+        },
     )
     return True
 
@@ -407,6 +414,27 @@ def _handle_action_callback(
     return False
 
 
+def _send_course_picker(
+    telegram: TelegramClient, chat_id: int | str, student: dict[str, Any], materials_dir: Path, action: str
+) -> None:
+    catalog = read_catalog(materials_dir)
+    courses = [item for item in catalog if item["id"] in student.get("courses", [entry["id"] for entry in catalog])]
+    if not courses:
+        telegram.send_message(chat_id, "No courses available yet. Send a PDF or audio lecture here to get started!")
+        return
+    labels = {"notes": "📖 Read Notes", "cards": "🃏 Flashcards", "quiz": "⚡ Start Quiz"}
+    keyboard: list[list[dict[str, str]]] = []
+    for item in courses:
+        cat = infer_category(item["id"], item["title"], item.get("category"))
+        icon = "☕" if cat == "Java" else ("🗄️" if cat == "DBMS" else "📚")
+        keyboard.append([{"text": f"{icon} {cat}: {item['title']}", "callback_data": f"nav|{action}|{item['id']}"}])
+    telegram.send_message(
+        chat_id,
+        f"Choose a course for {labels.get(action, action)}:",
+        reply_markup={"inline_keyboard": keyboard},
+    )
+
+
 def _format_notes_message(material: dict[str, Any]) -> str:
     sections = [f"📖 {material['title']}\n\n{material['summary']}"]
     for topic in material.get("topics", []):
@@ -429,6 +457,12 @@ def _handle_nav_callback(
     _, action, course_id = parts
     chat_id = callback["message"]["chat"]["id"]
     telegram.answer_callback(str(callback["id"]))
+    if action == "courses":
+        _send_course_list(telegram, chat_id, student, materials_dir)
+        return True
+    if action == "weak":
+        _send_weak_drill(telegram, chat_id, student, materials_dir)
+        return True
     material = read_material(materials_dir, course_id)
     if action == "notes":
         telegram.send_message(chat_id, _format_notes_message(material))
@@ -505,53 +539,60 @@ def process_update(data: dict[str, Any], telegram: TelegramClient, update: dict[
         telegram.send_message(
             chat["id"],
             f"{prefix}LectureLoop is connected! Send any PDF, transcript, or audio/video lecture anytime to auto-generate notes, flashcards & quizzes.\n\n"
-            "Commands:\n"
-            "/courses — list your courses\n"
-            "/notes COURSE — read study notes\n"
-            "/flashcards COURSE — interactive flashcards\n"
-            "/quiz COURSE — adaptive practice quiz\n"
-            "/weak — drill your weakest topic now\n"
-            "/ask QUESTION — Socratic tutor (or just type a question!)\n"
-            "/status — mastery profile & priorities\n"
-            "/digest — daily study summary\n"
-            "/hint | /skip — during any active question",
+            "Tap a button below or use /courses, /notes, /flashcards, /quiz, /weak, /ask, /status, /digest:",
+            reply_markup={
+                "inline_keyboard": [[
+                    {"text": "📚 Browse Courses", "callback_data": "nav|courses|all"},
+                    {"text": "⚡ Drill Weakest", "callback_data": "nav|weak|all"},
+                    {"text": "📊 Status", "callback_data": "action|status"},
+                ]]
+            },
         )
     elif command in {"/help", "/courses"}:
         _send_course_list(telegram, chat["id"], student, materials_dir)
     elif command == "/notes":
-        try:
-            material = read_material(materials_dir, _course_id(argument, student, materials_dir))
-            telegram.send_message(chat["id"], _format_notes_message(material))
-        except ValueError as exc:
-            telegram.send_message(chat["id"], str(exc))
+        if not argument:
+            _send_course_picker(telegram, chat["id"], student, materials_dir, "notes")
+        else:
+            try:
+                material = read_material(materials_dir, _course_id(argument, student, materials_dir))
+                telegram.send_message(chat["id"], _format_notes_message(material))
+            except ValueError:
+                _send_course_picker(telegram, chat["id"], student, materials_dir, "notes")
     elif command == "/flashcards":
-        try:
-            course_id = _course_id(argument, student, materials_dir)
-            material = read_material(materials_dir, course_id)
-            cards = material.get("flashcards", [])
-            if not cards:
-                raise ValueError("This course has no flashcards yet.")
-            telegram.send_flashcard(chat["id"], course_id, 0, cards[0], len(cards))
-        except ValueError as exc:
-            telegram.send_message(chat["id"], str(exc))
+        if not argument:
+            _send_course_picker(telegram, chat["id"], student, materials_dir, "cards")
+        else:
+            try:
+                course_id = _course_id(argument, student, materials_dir)
+                material = read_material(materials_dir, course_id)
+                cards = material.get("flashcards", [])
+                if not cards:
+                    raise ValueError("This course has no flashcards yet.")
+                telegram.send_flashcard(chat["id"], course_id, 0, cards[0], len(cards))
+            except ValueError:
+                _send_course_picker(telegram, chat["id"], student, materials_dir, "cards")
     elif command == "/quiz":
-        try:
-            course_id = _course_id(argument, student, materials_dir)
-            course_topics = {
-                k: v for k, v in student.get("topics", {}).items() if k.startswith(f"{course_id}:")
-            }
-            if not course_topics:
-                raise ValueError("Run the material-generation workflow again to prepare this student's quiz topics.")
-            topic_key, perf = rank_weak_topics(course_topics, limit=1)[0]
-            raw_topic = student["topics"][topic_key]
-            chosen = _select_question_for_topic(materials_dir, topic_key, raw_topic)
-            raw_topic["last_question"] = chosen["question"]
-            raw_topic["last_answer"] = chosen["answer"]
-            raw_topic["last_hint"] = chosen.get("hint", "")
-            student["active_revision"] = topic_key
-            telegram.send_quiz_prompt(chat["id"], perf.title, chosen["question"])
-        except ValueError as exc:
-            telegram.send_message(chat["id"], str(exc))
+        if not argument:
+            _send_course_picker(telegram, chat["id"], student, materials_dir, "quiz")
+        else:
+            try:
+                course_id = _course_id(argument, student, materials_dir)
+                course_topics = {
+                    k: v for k, v in student.get("topics", {}).items() if k.startswith(f"{course_id}:")
+                }
+                if not course_topics:
+                    raise ValueError("Run the material-generation workflow again to prepare this student's quiz topics.")
+                topic_key, perf = rank_weak_topics(course_topics, limit=1)[0]
+                raw_topic = student["topics"][topic_key]
+                chosen = _select_question_for_topic(materials_dir, topic_key, raw_topic)
+                raw_topic["last_question"] = chosen["question"]
+                raw_topic["last_answer"] = chosen["answer"]
+                raw_topic["last_hint"] = chosen.get("hint", "")
+                student["active_revision"] = topic_key
+                telegram.send_quiz_prompt(chat["id"], perf.title, chosen["question"])
+            except ValueError:
+                _send_course_picker(telegram, chat["id"], student, materials_dir, "quiz")
     elif command == "/weak":
         _send_weak_drill(telegram, chat["id"], student, materials_dir)
     elif command == "/hint":

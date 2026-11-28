@@ -13,12 +13,15 @@ from lectureloop.scheduler import progress_bar, rank_weak_topics, review_delay
 class FakeTelegram:
     def __init__(self) -> None:
         self.messages: list[tuple[str, str]] = []
+        self.markups: list[dict | None] = []
         self.quizzes: list[tuple[str, str, str]] = []
         self.revisions: list[tuple[str, str, str, str]] = []
         self.callbacks: list[str] = []
 
-    def send_message(self, chat_id, text: str) -> None:
+    def send_message(self, chat_id, text: str, reply_markup=None) -> int:
         self.messages.append((str(chat_id), text))
+        self.markups.append(reply_markup)
+        return len(self.messages)
 
     def send_quiz_prompt(self, chat_id, topic_title: str, question: str) -> None:
         self.quizzes.append((str(chat_id), topic_title, question))
@@ -178,6 +181,11 @@ def test_autonomous_self_onboarding_and_conversational_fallback(tmp_path, monkey
     monkeypatch.setattr(agent, "answer_student_doubt", lambda title, notes, q: f"Socratic: {q}")
     assert agent.process_update(data, tg, {"message": {"chat": {"id": 999}, "text": "Why do threads share memory?"}}, materials_dir, now) == 1
     assert "Socratic: Why do threads share memory?" in tg.messages[-1][1]
+
+    # /flashcards with no arg shows interactive course picker buttons
+    assert agent.process_update(data, tg, {"message": {"chat": {"id": 999}, "text": "/flashcards"}}, materials_dir, now) == 1
+    assert tg.markups[-1] is not None
+    assert tg.markups[-1]["inline_keyboard"][0][0]["callback_data"] == "nav|cards|os"
 
 
 def test_autonomous_tick_nudges_stale_and_sends_daily_digest(tmp_path, monkeypatch):
