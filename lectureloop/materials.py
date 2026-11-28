@@ -31,12 +31,28 @@ def read_catalog(materials_dir: Path) -> list[dict[str, Any]]:
     return courses if isinstance(courses, list) else []
 
 
+def infer_category(course_id: str, title: str, explicit: str | None = None) -> str:
+    if explicit and explicit.strip():
+        return explicit.strip()
+    hay = f"{course_id} {title}".lower()
+    if "java" in hay:
+        return "Java"
+    if any(k in hay for k in ("dbms", "database", "sql", "normal")):
+        return "DBMS"
+    if any(k in hay for k in ("os", "operating", "process", "thread")):
+        return "Operating Systems"
+    if "python" in hay:
+        return "Python"
+    return "General"
+
+
 def update_catalog(materials_dir: Path, course_id: str, materials: dict[str, Any]) -> None:
     index_path = materials_dir / "index.json"
     catalog = {item["id"]: item for item in read_catalog(materials_dir) if isinstance(item, dict) and "id" in item}
     catalog[course_id] = {
         "id": course_id,
         "title": str(materials["title"]),
+        "category": infer_category(course_id, str(materials["title"]), materials.get("category")),
         "file": f"{course_id}.json",
         "topic_count": len(materials.get("topics", [])),
         "flashcard_count": len(materials.get("flashcards", [])),

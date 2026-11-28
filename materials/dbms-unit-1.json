@@ -5,27 +5,72 @@
     {
       "id": "normalization-overview",
       "title": "Database Normalization Overview",
-      "notes": "Organizes data to reduce duplication and improve data integrity."
+      "difficulty": "low",
+      "notes": "Database normalization is a systematic design technique used in relational databases to organize tables and columns so that data redundancy is minimized and data integrity is preserved. Without normalization, storing repeated information across rows leads to wasted storage and update, insertion, and deletion anomalies.\n\nThe process works by decomposing large, multi-purpose tables into smaller, well-structured relations linked by primary and foreign keys. Each normal form (1NF, 2NF, 3NF, BCNF) enforces a stricter rule about how attributes depend on keys.",
+      "key_takeaways": [
+        "Eliminates duplicate data across rows and tables.",
+        "Prevents insertion, update, and deletion anomalies.",
+        "Breaks big tables into focused relations joined by foreign keys.",
+        "Improves long-term consistency and maintainability."
+      ],
+      "example": "Unnormalized: Orders(OrderID, CustomerName, CustomerPhone, Item1, Item2)\nNormalized:   Customers(CustomerID, Name, Phone) + Orders(OrderID, CustomerID) + OrderItems(OrderID, ItemID)",
+      "visual_steps": ["Unnormalized Table", "Decompose Entities", "Link via Foreign Keys", "Anomaly-Free Schema"]
     },
     {
       "id": "functional-dependency",
       "title": "Functional Dependency",
-      "notes": "Occurs when one attribute determines another attribute."
+      "difficulty": "medium",
+      "notes": "A functional dependency (written X -> Y) is a constraint between two sets of attributes in a relation. It states that if two tuples (rows) share the same value for attribute X (the determinant), they must also have the same value for attribute Y (the dependent).\n\nFunctional dependencies are the mathematical foundation of normalization. By identifying which attributes uniquely determine others—especially candidate keys—you can spot partial and transitive dependencies that cause data anomalies.",
+      "key_takeaways": [
+        "Written as X -> Y (X functionally determines Y).",
+        "X is the determinant; Y is the dependent attribute.",
+        "Trivial FD: Y is a subset of X (always true).",
+        "Used to prove whether a table satisfies 2NF, 3NF, or BCNF."
+      ],
+      "example": "Student(RollNo, Name, DeptID, DeptName)\n• RollNo -> Name, DeptID  (knowing RollNo uniquely identifies Name and DeptID)\n• DeptID -> DeptName       (knowing DeptID uniquely identifies DeptName)",
+      "visual_steps": ["Determinant (X)", "Maps Uniquely", "Dependent (Y)", "Drives 2NF / 3NF"]
     },
     {
       "id": "first-normal-form",
       "title": "First Normal Form (1NF)",
-      "notes": "Requires atomic values and no repeating groups."
+      "difficulty": "low",
+      "notes": "A relation is in First Normal Form (1NF) if every attribute (column) contains only atomic, indivisible values and there are no repeating groups or arrays stored inside a single cell. Each row must also be uniquely identifiable, typically via a primary key.\n\nIf a column stores comma-separated lists like 'Java, SQL' or multiple numbered columns like Phone1, Phone2, querying and indexing become brittle. Converting to 1NF splits multi-valued attributes into separate rows or a child table.",
+      "key_takeaways": [
+        "Every cell holds a single atomic value (no lists or nested sets).",
+        "No repeating column groups (e.g. Course1, Course2, Course3).",
+        "Each row is uniquely identified by a primary key.",
+        "Foundation required before applying 2NF or 3NF."
+      ],
+      "example": "Violates 1NF: Student(ID=1, Name='Ani', Skills='Java, SQL')\nIn 1NF:       StudentSkills(ID=1, Name='Ani', Skill='Java') & (1, 'Ani', 'SQL')",
+      "visual_steps": ["Multi-Valued Cells", "Split Into Rows", "Atomic Columns", "1NF Achieved"]
     },
     {
       "id": "second-normal-form",
       "title": "Second Normal Form (2NF)",
-      "notes": "Removes partial dependencies."
+      "difficulty": "medium",
+      "notes": "A relation is in Second Normal Form (2NF) if it is already in 1NF and every non-prime attribute (an attribute not part of any candidate key) is fully functionally dependent on the entire primary key—meaning there are no partial dependencies.\n\nPartial dependencies only happen when a table has a composite primary key (two or more columns) and a non-key column depends on just one part of that key. Moving those partially dependent columns into their own table eliminates redundancy.",
+      "key_takeaways": [
+        "Must already satisfy First Normal Form (1NF).",
+        "Applies specifically to tables with composite primary keys.",
+        "Removes partial dependencies (non-key -> part of composite key).",
+        "Any 1NF table with a single-column primary key is automatically in 2NF."
+      ],
+      "example": "Composite Key: Enrollment(StudentID, CourseID, StudentName, Grade)\nPartial Dep:   StudentID -> StudentName (depends only on StudentID!)\n2NF Fix:       Students(StudentID, StudentName) + Enrollment(StudentID, CourseID, Grade)",
+      "visual_steps": ["1NF + Composite Key", "Spot Partial Dep", "Extract Sub-Table", "2NF Achieved"]
     },
     {
       "id": "third-normal-form",
       "title": "Third Normal Form (3NF)",
-      "notes": "Removes transitive dependencies."
+      "difficulty": "high",
+      "notes": "A relation is in Third Normal Form (3NF) if it is in 2NF and contains no transitive dependencies for non-prime attributes. A transitive dependency occurs when a primary key A determines a non-key attribute B, and B in turn determines another non-key attribute C (A -> B -> C).\n\nTransitive dependencies cause update anomalies: if B's details change, you must update every row where B appears, and you cannot store a new B without an A. Extracting B -> C into its own lookup table resolves this cleanly.",
+      "key_takeaways": [
+        "Must already satisfy Second Normal Form (2NF).",
+        "Eliminates transitive dependencies (Key -> Non-Key -> Non-Key).",
+        "Every non-key attribute must depend on 'the key, the whole key, and nothing but the key'.",
+        "Preserves both dependencies and lossless joins."
+      ],
+      "example": "Transitive Dep: Employee(EmpID, DeptID, DeptLocation)\n                EmpID -> DeptID -> DeptLocation\n3NF Fix:        Employee(EmpID, DeptID) + Department(DeptID, DeptLocation)",
+      "visual_steps": ["2NF Table", "Spot A -> B -> C", "Split Lookup Table", "3NF Achieved"]
     }
   ],
   "flashcards": [

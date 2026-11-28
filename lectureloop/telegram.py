@@ -53,9 +53,13 @@ class TelegramClient:
         ]
         self._post("sendMessage", {"chat_id": chat_id, "text": text, "reply_markup": {"inline_keyboard": [buttons]}})
 
-    def send_message(self, chat_id: str | int, text: str) -> None:
-        for part in _message_chunks(text):
-            self._post("sendMessage", {"chat_id": chat_id, "text": part})
+    def send_message(self, chat_id: str | int, text: str, reply_markup: dict[str, Any] | None = None) -> None:
+        parts = _message_chunks(text)
+        for idx, part in enumerate(parts):
+            payload: dict[str, Any] = {"chat_id": chat_id, "text": part}
+            if reply_markup and idx == len(parts) - 1:
+                payload["reply_markup"] = reply_markup
+            self._post("sendMessage", payload)
 
     def send_flashcard(self, chat_id: str | int, course_id: str, index: int, card: dict[str, Any], total: int, answer: bool = False) -> None:
         text = f"Flashcard {index + 1}/{total}\n\nQ: {card['front']}"

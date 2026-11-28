@@ -68,51 +68,49 @@
     <section class="pillars-section">
       <div class="pillars-header">
         <div>
-          <span class="mono-tag">[00 // SYSTEM ARCHITECTURE]</span>
+          <span class="mono-tag">[00 // HOW THE MASTERY LOOP WORKS]</span>
           <h2 class="section-title">LESS NOISE.<br>MORE <span class="accent-lime">RETENTION.</span></h2>
         </div>
-        <p class="mono-meta">OBSERVE → UNDERSTAND → REASON → DECIDE → ACT → LEARN</p>
+        <p class="mono-meta">SIMPLE 4-STEP ADAPTIVE CYCLE — BUILT FOR EVERY STUDENT</p>
       </div>
       <div class="pillars-grid">
         <div class="pillar-card">
-          <span class="pillar-num">01</span>
-          <h3>MULTIMODAL INGEST</h3>
-          <p>PDFs, transcripts, and audio/video recordings parsed into structured notes &amp; concepts.</p>
+          <span class="pillar-num">STEP 01</span>
+          <h3>PICK YOUR SUBJECT</h3>
+          <p>Browse courses grouped cleanly by subject (Java, DBMS, etc.) and open any lecture module.</p>
         </div>
         <div class="pillar-card">
-          <span class="pillar-num">02</span>
-          <h3>SM-2 SPACED ENGINE</h3>
-          <p>Weak topics (&lt;60%) return in 1 day. Mastered concepts scale up to 3–30 days.</p>
+          <span class="pillar-num">STEP 02</span>
+          <h3>STUDY RICH NOTES</h3>
+          <p>Read full multi-paragraph explanations, visual concept diagrams, key points, and real examples.</p>
         </div>
         <div class="pillar-card">
-          <span class="pillar-num">03</span>
-          <h3>AUTONOMOUS TELEGRAM</h3>
-          <p>Self-onboarding, direct file uploads, Socratic /ask tutor, and proactive reminders.</p>
+          <span class="pillar-num">STEP 03</span>
+          <h3>TEST YOURSELF</h3>
+          <p>Flip flashcards or take the interactive quiz. LectureLoop measures your accuracy per topic.</p>
         </div>
         <div class="pillar-card">
-          <span class="pillar-num">04</span>
-          <h3>MISCONCEPTION RADAR</h3>
-          <p>Tracks why you missed a question and generates targeted remedial drills.</p>
+          <span class="pillar-num">STEP 04</span>
+          <h3>AUTO-REPEAT WEAK TOPICS</h3>
+          <p>Scored &lt;60%? Telegram reminds you tomorrow. 60–84% in 3 days. 85%+ in 7–30 days.</p>
         </div>
       </div>
     </section>
 
     <main id="workspace" class="workspace">
-      <section class="controls-bar" aria-label="Course selection and search">
-        <div class="course-picker">
-          <label for="course-select">// SELECT COURSE</label>
-          <select id="course-select" disabled>
-            <option>LOADING…</option>
-          </select>
+      <section class="subject-browser" aria-label="Subject categories">
+        <div class="browser-header">
+          <span class="mono-tag">// 01. CHOOSE SUBJECT CATEGORY</span>
+          <div class="search-inline">
+            <input id="search-input" type="search" placeholder="Search topics, diagrams, cards, or quiz…">
+          </div>
         </div>
-        <div class="search-box">
-          <label for="search-input">// FILTER CONCEPTS, CARDS &amp; QUIZ</label>
-          <input id="search-input" type="search" placeholder="TYPE TO FILTER MATRIX…">
-        </div>
+        <div class="category-pills" id="category-pills"></div>
+        <div class="module-grid" id="module-grid"></div>
       </section>
 
       <nav class="tabs" aria-label="Study material">
-        <button class="tab is-active" data-view="notes" type="button">[01] NOTES</button>
+        <button class="tab is-active" data-view="notes" type="button">[01] RICH NOTES &amp; DIAGRAMS</button>
         <button class="tab" data-view="cards" type="button">[02] FLASHCARDS</button>
         <button class="tab" data-view="quiz" type="button">[03] PRACTICE QUIZ</button>
         <button class="tab" data-view="mastery" type="button">[04] MASTERY RADAR</button>

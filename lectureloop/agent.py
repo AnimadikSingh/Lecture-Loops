@@ -15,7 +15,7 @@ from .content import (
     generate_materials,
     generate_remedial_question,
 )
-from .materials import pick_next_question, read_catalog, read_material, sync_student_topics, update_catalog
+from .materials import infer_category, pick_next_question, read_catalog, read_material, sync_student_topics, update_catalog
 from .models import TopicPerformance
 from .scheduler import mastery_label, next_ease_factor, next_review_at, progress_bar, rank_weak_topics
 from .store import due_revisions, find_student, read_json, write_json
@@ -304,12 +304,26 @@ def _send_course_list(telegram: TelegramClient, chat_id: int | str, student: dic
     catalog = read_catalog(materials_dir)
     courses = [item for item in catalog if item["id"] in student.get("courses", [entry["id"] for entry in catalog])]
     if not courses:
-        telegram.send_message(chat_id, "No course material is available yet. Generate a lecture from GitHub Actions first.")
+        telegram.send_message(chat_id, "No course material is available yet. Send a lecture PDF or recording here to start!")
         return
-    lines = ["Your courses:"]
-    lines.extend(f"- {item['title']} (`{item['id']}`): {item['flashcard_count']} cards, {item['quiz_count']} questions" for item in courses)
-    lines.append("\nCommands: /notes COURSE, /flashcards COURSE, /quiz COURSE, /weak, /digest, /ask QUESTION")
-    telegram.send_message(chat_id, "\n".join(lines))
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for item in courses:
+        cat = infer_category(item["id"], item["title"], item.get("category"))
+        grouped.setdefault(cat, []).append(item)
+
+    lines = ["📚 Your Study Library\nTap any button below to open Notes, Flashcards, or a Quiz:"]
+    keyboard: list[list[dict[str, str]]] = []
+    for cat, items in sorted(grouped.items()):
+        lines.append(f"\n📂 {cat.upper()} ({len(items)} module{'s' if len(items) != 1 else ''})")
+        for item in items:
+            lines.append(f"  • {item['title']} — {item['topic_count']} topics, {item['flashcard_count']} cards")
+            short_title = item["title"][:18] + ("…" if len(item["title"]) > 18 else "")
+            keyboard.append([
+                {"text": f"📖 {short_title}", "callback_data": f"nav|notes|{item['id']}"},
+                {"text": "🃏 Cards", "callback_data": f"nav|cards|{item['id']}"},
+                {"text": "⚡ Quiz", "callback_data": f"nav|quiz|{item['id']}"},
+            ])
+    telegram.send_message(chat_id, "\n".join(lines), reply_markup={"inline_keyboard": keyboard})
 
 
 def _format_status(student: dict[str, Any]) -> str:
@@ -368,6 +382,56 @@ def _handle_action_callback(
     return False
 
 
+def _format_notes_message(material: dict[str, Any]) -> str:
+    sections = [f"📖 {material['title']}\n\n{material['summary']}"]
+    for topic in material.get("topics", []):
+        block = [f"▸ {topic['title']}\n{topic['notes']}"]
+        takeaways = topic.get("key_takeaways") or []
+        if takeaways:
+            block.append("Key Points:\n" + "\n".join(f"• {pt}" for pt in takeaways))
+        if topic.get("example"):
+            block.append(f"Example:\n{topic['example']}")
+        sections.append("\n".join(block))
+    return "\n\n".join(sections)
+
+
+def _handle_nav_callback(
+    telegram: TelegramClient, callback: dict[str, Any], student: dict[str, Any], materials_dir: Path
+) -> bool:
+    parts = str(callback.get("data", "")).split("|")
+    if len(parts) != 3 or parts[0] != "nav":
+        return False
+    _, action, course_id = parts
+    chat_id = callback["message"]["chat"]["id"]
+    telegram.answer_callback(str(callback["id"]))
+    material = read_material(materials_dir, course_id)
+    if action == "notes":
+        telegram.send_message(chat_id, _format_notes_message(material))
+        return True
+    if action == "cards":
+        cards = material.get("flashcards", [])
+        if not cards:
+            telegram.send_message(chat_id, "This course has no flashcards yet.")
+        else:
+            telegram.send_flashcard(chat_id, course_id, 0, cards[0], len(cards))
+        return True
+    if action == "quiz":
+        course_topics = {k: v for k, v in student.get("topics", {}).items() if k.startswith(f"{course_id}:")}
+        if not course_topics:
+            telegram.send_message(chat_id, "No quiz topics prepared for this course yet.")
+            return True
+        topic_key, perf = rank_weak_topics(course_topics, limit=1)[0]
+        raw_topic = student["topics"][topic_key]
+        chosen = _select_question_for_topic(materials_dir, topic_key, raw_topic)
+        raw_topic["last_question"] = chosen["question"]
+        raw_topic["last_answer"] = chosen["answer"]
+        raw_topic["last_hint"] = chosen.get("hint", "")
+        student["active_revision"] = topic_key
+        telegram.send_quiz_prompt(chat_id, perf.title, chosen["question"])
+        return True
+    return False
+
+
 def _handle_flashcard_callback(telegram: TelegramClient, callback: dict[str, Any], student: dict[str, Any], materials_dir: Path) -> bool:
     parts = str(callback.get("data", "")).split("|")
     if len(parts) != 4 or parts[0] != "card":
@@ -395,6 +459,8 @@ def process_update(data: dict[str, Any], telegram: TelegramClient, update: dict[
             if not student:
                 return 0
             if _handle_action_callback(telegram, callback, student):
+                return 1
+            if _handle_nav_callback(telegram, callback, student, materials_dir):
                 return 1
             return int(_handle_flashcard_callback(telegram, callback, student, materials_dir))
         except (ValueError, KeyError):
@@ -430,10 +496,7 @@ def process_update(data: dict[str, Any], telegram: TelegramClient, update: dict[
     elif command == "/notes":
         try:
             material = read_material(materials_dir, _course_id(argument, student, materials_dir))
-            text = f"{material['title']} - Notes\n\n{material['summary']}\n\n" + "\n\n".join(
-                f"{topic['title']}\n{topic['notes']}" for topic in material["topics"]
-            )
-            telegram.send_message(chat["id"], text)
+            telegram.send_message(chat["id"], _format_notes_message(material))
         except ValueError as exc:
             telegram.send_message(chat["id"], str(exc))
     elif command == "/flashcards":
